@@ -1,0 +1,11 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import StoryEditor from '../../../components/admin/StoryEditor.svelte';
+import { listMedia } from '../../../lib/server/uploads';
+
+const mediaItems = listMedia();
+---
+
+<AdminLayout title="New story" activeNav="editor">
+  <StoryEditor client:load initialStory={null} mediaItems={mediaItems} />
+</AdminLayout>

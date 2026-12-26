@@ -1,0 +1,17 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import StoryEditor from '../../../components/admin/StoryEditor.svelte';
+import { getStoryById } from '../../../lib/server/storiesRepo';
+import { listMedia } from '../../../lib/server/uploads';
+
+const id = Astro.params.id || '';
+const story = getStoryById(id);
+if (!story) {
+  return new Response('Story not found', { status: 404 });
+}
+const mediaItems = listMedia();
+---
+
+<AdminLayout title={`Edit: ${story.title}`} activeNav="editor">
+  <StoryEditor client:load initialStory={story} mediaItems={mediaItems} />
+</AdminLayout>
