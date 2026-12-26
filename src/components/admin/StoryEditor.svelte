@@ -6,7 +6,9 @@
   import {
     adminFetch,
     extractClipboardImage,
-    uploadImageFile,
+    isGifUrl,
+    isVideoUrl,
+    uploadMediaFile,
   } from '../../lib/adminClient';
   import { openPostcard } from '../../lib/readingList.svelte';
   import { buildStampSvg, svgToDataUrl } from '../../lib/stamps';
@@ -32,14 +34,24 @@
 
   const PROJECT_COVERS = [
     '/images/projects/formue-workbench.png',
+    '/images/projects/formue-workbench-light.png',
     '/images/projects/formue-landing.png',
+    '/images/projects/formue-tokens.png',
     '/images/projects/auvry-desk.webp',
     '/images/projects/auvry-board.webp',
+    '/images/projects/auvry-channel.webp',
     '/images/projects/zeezty.webp',
+    '/images/projects/zeezty-matcha.png',
+    '/images/projects/zeezty-mango.png',
     '/images/projects/xagy.webp',
     '/images/projects/snarx.webp',
     '/images/projects/surios.webp',
     '/images/projects/bagoo.webp',
+  ];
+
+  const PROJECT_VIDEOS = [
+    '/images/projects/xagy-demo.mp4',
+    '/images/projects/auvry-intro.mp4',
   ];
 
   const TOPIC_DEFAULT_COVER: Record<Topic, string> = {
@@ -271,7 +283,11 @@
     uploadingCover = true;
     error = '';
     try {
-      const uploaded = await uploadImageFile(file);
+      const uploaded = await uploadMediaFile(file);
+      if (uploaded.kind === 'video') {
+        error = 'Use an image or GIF for the cover photo. Videos go inside the story body.';
+        return;
+      }
       media = [uploaded, ...media];
       coverImage = uploaded.url;
       if (!coverAlt.trim()) coverAlt = uploaded.originalName.replace(/\.[^.]+$/, '');
@@ -283,17 +299,32 @@
     }
   }
 
-  async function handleBodyUpload(file: File) {
+  async function handleBodyUploads(files: FileList | File[]) {
+    const list = Array.from(files).filter(
+      (f) => f.type.startsWith('image/') || f.type.startsWith('video/')
+    );
+    if (list.length === 0) return;
+
     uploadingBody = true;
     error = '';
+    let inserted = 0;
     try {
-      const uploaded = await uploadImageFile(file);
-      media = [uploaded, ...media];
-      const alt = uploaded.originalName.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
-      insertAtCaret(`\n\n![${alt || 'Image'}](${uploaded.url})\n\n`);
-      flashMessage('Image inserted into story.');
+      const snippets: string[] = [];
+      for (const file of list) {
+        const uploaded = await uploadMediaFile(file);
+        media = [uploaded, ...media];
+        const alt = uploaded.originalName.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
+        snippets.push(`![${alt || (uploaded.kind === 'video' ? 'Demo video' : 'Image')}](${uploaded.url})`);
+        inserted += 1;
+      }
+      if (snippets.length > 0) {
+        insertAtCaret(`\n\n${snippets.join('\n\n')}\n\n`);
+      }
+      flashMessage(
+        inserted === 1 ? 'Media inserted into story.' : `${inserted} files inserted into story.`
+      );
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Image upload failed.';
+      error = err instanceof Error ? err.message : 'Media upload failed.';
     } finally {
       uploadingBody = false;
     }
@@ -303,14 +334,18 @@
     const file = extractClipboardImage(event);
     if (!file) return;
     event.preventDefault();
-    void handleBodyUpload(file);
+    void handleBodyUploads([file]);
   }
 
   function onBodyDrop(event: DragEvent) {
-    const file = event.dataTransfer?.files?.[0];
-    if (!file || !file.type.startsWith('image/')) return;
+    const files = event.dataTransfer?.files;
+    if (!files || files.length === 0) return;
+    const valid = Array.from(files).filter(
+      (f) => f.type.startsWith('image/') || f.type.startsWith('video/')
+    );
+    if (valid.length === 0) return;
     event.preventDefault();
-    void handleBodyUpload(file);
+    void handleBodyUploads(valid);
   }
 
   function onCoverPaste(event: ClipboardEvent) {
@@ -630,11 +665,13 @@
             <input
               bind:this={bodyFileInput}
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+              multiple
+              accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm"
               class="hidden"
               onchange={(e) => {
-                const f = (e.currentTarget as HTMLInputElement).files?.[0];
-                if (f) void handleBodyUpload(f);
+                const input = e.currentTarget as HTMLInputElement;
+                if (input.files?.length) void handleBodyUploads(input.files);
+                input.value = '';
               }}
             />
             <button
@@ -643,7 +680,7 @@
               onclick={() => bodyFileInput?.click()}
               class="h-8 px-2.5 rounded-lg text-[12px] font-medium text-[#18181B] hover:bg-[#F5F5F4] cursor-pointer disabled:opacity-50"
             >
-              {uploadingBody ? 'Uploading...' : '+ Image'}
+              {uploadingBody ? 'Uploading...' : '+ Media'}
             </button>
             <button
               type="button"
@@ -671,7 +708,7 @@
             ondragover={(e) => e.preventDefault()}
             ondrop={onBodyDrop}
             rows="18"
-            placeholder="Write your story in Markdown... Paste any screenshot (Ctrl+V) or drag an image straight in."
+            placeholder="Write your story in Markdown... Paste images or drop screenshots, GIFs, and MP4/WebM videos straight in."
             class="w-full px-5 sm:px-6 py-5 font-serif text-[19px] leading-[1.72] text-[#18181B] placeholder:text-[#A1A1AA] focus:outline-none resize-y bg-[#FFFFFF]"
           ></textarea>
         </div>
@@ -918,23 +955,55 @@
         </button>
       </div>
       <div class="p-5 overflow-y-auto space-y-6">
-        {#if media.length > 0}
+        {#if media.filter((m) => libraryTarget === 'body' || m.kind !== 'video').length > 0}
           <div>
             <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#68686E] mb-3">Your uploads</p>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {#each media as item (item.id)}
+              {#each media.filter((m) => libraryTarget === 'body' || m.kind !== 'video') as item (item.id)}
                 <button
                   type="button"
                   onclick={() => selectFromLibrary(item.url)}
                   class="group text-left rounded-xl overflow-hidden border border-[#E7E5E4] hover:border-[#18181B] transition-colors cursor-pointer bg-[#FFFFFF]"
                 >
-                  <img src={item.url} alt={item.originalName} class="w-full aspect-[16/10] object-cover" />
+                  <div class="relative aspect-[16/10] bg-[#18181B]">
+                    {#if item.kind === 'video' || isVideoUrl(item.url)}
+                      <video src={item.url} muted playsinline preload="metadata" class="w-full h-full object-cover"></video>
+                      <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#18181B]/85 text-[#FDFDFC] text-[10px] font-semibold tracking-[0.06em]">VIDEO</span>
+                    {:else}
+                      <img src={item.url} alt={item.originalName} class="w-full h-full object-cover" />
+                      {#if item.kind === 'gif' || isGifUrl(item.url)}
+                        <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#18181B]/85 text-[#FDFDFC] text-[10px] font-semibold tracking-[0.06em]">GIF</span>
+                      {/if}
+                    {/if}
+                  </div>
                   <p class="px-2.5 py-1.5 text-[11px] text-[#68686E] truncate">{item.originalName}</p>
                 </button>
               {/each}
             </div>
           </div>
         {/if}
+
+        {#if libraryTarget === 'body'}
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#68686E] mb-3">Project videos</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {#each PROJECT_VIDEOS as url}
+                <button
+                  type="button"
+                  onclick={() => selectFromLibrary(url)}
+                  class="text-left rounded-xl overflow-hidden border border-[#E7E5E4] hover:border-[#18181B] transition-colors cursor-pointer bg-[#FFFFFF]"
+                >
+                  <div class="relative aspect-[16/10] bg-[#18181B]">
+                    <video src={url} muted playsinline preload="metadata" class="w-full h-full object-cover"></video>
+                    <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#18181B]/85 text-[#FDFDFC] text-[10px] font-semibold tracking-[0.06em]">VIDEO</span>
+                  </div>
+                  <p class="px-2.5 py-1.5 text-[11px] text-[#68686E] truncate">{url.split('/').pop()}</p>
+                </button>
+              {/each}
+            </div>
+          </div>
+        {/if}
+
         <div>
           <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#68686E] mb-3">Project screenshots</p>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">

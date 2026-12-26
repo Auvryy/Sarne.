@@ -1,3 +1,24 @@
+export type MediaKind = 'image' | 'gif' | 'video';
+
+export interface UploadedMediaItem {
+  id: string;
+  filename: string;
+  url: string;
+  originalName: string;
+  mimeType: string;
+  kind: MediaKind;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export function isVideoUrl(url: string): boolean {
+  return /\.(mp4|webm)(\?.*)?$/i.test(url);
+}
+
+export function isGifUrl(url: string): boolean {
+  return /\.gif(\?.*)?$/i.test(url);
+}
+
 export function getCsrfToken(): string {
   if (typeof document === 'undefined') return '';
   const meta = document.querySelector('meta[name="sarne-csrf"]');
@@ -18,17 +39,9 @@ export async function adminFetch(url: string, init: RequestInit = {}): Promise<R
   });
 }
 
-export async function uploadImageFile(file: File): Promise<{
-  id: string;
-  filename: string;
-  url: string;
-  originalName: string;
-  mimeType: string;
-  sizeBytes: number;
-  createdAt: string;
-}> {
+export async function uploadMediaFile(file: File): Promise<UploadedMediaItem> {
   const form = new FormData();
-  form.append('file', file, file.name || 'pasted-image.png');
+  form.append('file', file, file.name || 'pasted-media');
   const res = await adminFetch('/api/admin/upload', {
     method: 'POST',
     body: form,
@@ -37,14 +50,17 @@ export async function uploadImageFile(file: File): Promise<{
   if (!res.ok) {
     throw new Error(data.error || `Upload failed (${res.status})`);
   }
-  return data.media;
+  return data.media as UploadedMediaItem;
 }
+
+// Backwards-compatible alias
+export const uploadImageFile = uploadMediaFile;
 
 export function extractClipboardImage(event: ClipboardEvent): File | null {
   const items = event.clipboardData?.items;
   if (!items) return null;
   for (const item of items) {
-    if (item.kind === 'file' && item.type.startsWith('image/')) {
+    if (item.kind === 'file' && (item.type.startsWith('image/') || item.type.startsWith('video/'))) {
       const file = item.getAsFile();
       if (file) return file;
     }

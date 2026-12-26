@@ -5,7 +5,7 @@
     extractClipboardImage,
     formatBytes,
     formatShortDate,
-    uploadImageFile,
+    uploadMediaFile,
   } from '../../lib/adminClient';
 
   interface Props {
@@ -25,16 +25,23 @@
     toast = msg;
     window.setTimeout(() => {
       if (toast === msg) toast = '';
-    }, 2400);
+    }, 2600);
   }
 
-  async function handleUpload(file: File) {
+  async function handleUploads(files: FileList | File[]) {
+    const list = Array.from(files);
+    if (list.length === 0) return;
+
     uploading = true;
     error = '';
+    let count = 0;
     try {
-      const uploaded = await uploadImageFile(file);
-      items = [uploaded, ...items];
-      showToast('Image uploaded safely.');
+      for (const file of list) {
+        const uploaded = await uploadMediaFile(file);
+        items = [uploaded, ...items];
+        count += 1;
+      }
+      showToast(count === 1 ? 'File uploaded safely.' : `${count} files uploaded safely.`);
     } catch (err) {
       error = err instanceof Error ? err.message : 'Upload failed.';
     } finally {
@@ -49,7 +56,7 @@
       if (!res.ok) throw new Error(data.error || 'Delete failed');
       items = items.filter((i) => i.id !== id);
       pendingDeleteId = null;
-      showToast('Image deleted.');
+      showToast('File deleted.');
     } catch (err) {
       error = err instanceof Error ? err.message : 'Delete failed.';
     }
@@ -69,7 +76,7 @@
       const file = extractClipboardImage(event);
       if (!file) return;
       event.preventDefault();
-      void handleUpload(file);
+      void handleUploads([file]);
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
@@ -89,11 +96,13 @@
       <input
         bind:this={fileInput}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+        multiple
+        accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm"
         class="hidden"
         onchange={(e) => {
-          const f = (e.currentTarget as HTMLInputElement).files?.[0];
-          if (f) void handleUpload(f);
+          const input = e.currentTarget as HTMLInputElement;
+          if (input.files?.length) void handleUploads(input.files);
+          input.value = '';
         }}
       />
       <button
@@ -102,7 +111,7 @@
         onclick={() => fileInput?.click()}
         class="h-11 px-5 rounded-full bg-[#18181B] text-[#FDFDFC] text-[14px] font-medium hover:opacity-88 transition-opacity cursor-pointer disabled:opacity-60"
       >
-        {uploading ? 'Validating & uploading...' : '+ Upload image'}
+        {uploading ? 'Validating & uploading...' : '+ Upload media'}
       </button>
     </div>
   </div>
@@ -111,19 +120,18 @@
   <div
     class="mt-6 rounded-2xl border border-dashed border-[#D4CFC6] bg-[#FCF8F0]/60 px-6 py-8 text-center"
     role="region"
-    aria-label="Image drop zone"
+    aria-label="Media drop zone"
     ondragover={(e) => e.preventDefault()}
     ondrop={(e) => {
       e.preventDefault();
-      const f = e.dataTransfer?.files?.[0];
-      if (f) void handleUpload(f);
+      if (e.dataTransfer?.files?.length) void handleUploads(e.dataTransfer.files);
     }}
   >
     <p class="font-serif text-[22px] text-[#18181B]">
-      Paste any image (<kbd class="font-sans text-[13px] px-1.5 py-0.5 rounded bg-[#FFFFFF] border border-[#E7E5E4]">Ctrl+V</kbd>) or drop it here
+      Paste an image (<kbd class="font-sans text-[13px] px-1.5 py-0.5 rounded bg-[#FFFFFF] border border-[#E7E5E4]">Ctrl+V</kbd>) or drop photos, GIFs, and videos here
     </p>
     <p class="text-[13px] text-[#68686E] mt-1.5">
-      Verified by magic bytes: JPEG, PNG, WebP, GIF, or AVIF up to 10 MB. SVG and scripts are blocked.
+      JPEG, PNG, GIF, WebP, or AVIF (up to 10 MB) and MP4 or WebM videos (up to 50 MB). SVG and scripts are blocked.
     </p>
   </div>
 
@@ -140,15 +148,23 @@
 
   {#if items.length === 0}
     <div class="py-16 text-center">
-      <p class="font-serif text-[22px] text-[#18181B]">No uploaded images yet</p>
-      <p class="text-[14px] text-[#68686E] mt-1">Uploaded photos appear here and in the story editor library.</p>
+      <p class="font-serif text-[22px] text-[#18181B]">No uploaded media yet</p>
+      <p class="text-[14px] text-[#68686E] mt-1">Uploaded photos, GIFs, and videos appear here and in the story editor.</p>
     </div>
   {:else}
     <div class="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
       {#each items as item (item.id)}
         <article class="rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF] overflow-hidden flex flex-col">
-          <div class="aspect-[16/10] bg-[#F5F5F4] overflow-hidden">
-            <img src={item.url} alt={item.originalName} class="w-full h-full object-cover" loading="lazy" />
+          <div class="relative aspect-[16/10] bg-[#18181B] overflow-hidden">
+            {#if item.kind === 'video'}
+              <video src={item.url} controls playsinline preload="metadata" class="w-full h-full object-cover"></video>
+              <span class="pointer-events-none absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-[#18181B]/85 text-[#FDFDFC] text-[10px] font-semibold tracking-[0.06em]">VIDEO</span>
+            {:else}
+              <img src={item.url} alt={item.originalName} class="w-full h-full object-cover bg-[#F5F5F4]" loading="lazy" />
+              {#if item.kind === 'gif'}
+                <span class="pointer-events-none absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-[#18181B]/85 text-[#FDFDFC] text-[10px] font-semibold tracking-[0.06em]">GIF</span>
+              {/if}
+            {/if}
           </div>
           <div class="p-4 flex-1 flex flex-col justify-between gap-3">
             <div>
