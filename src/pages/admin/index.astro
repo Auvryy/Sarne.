@@ -1,0 +1,12 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import AdminDashboard from '../../components/admin/AdminDashboard.svelte';
+import { getStoryStats, listStories } from '../../lib/server/storiesRepo';
+
+const stories = listStories({ status: 'all' });
+const stats = getStoryStats();
+---
+
+<AdminLayout title="Stories" activeNav="stories">
+  <AdminDashboard client:load initialStories={stories} stats={stats} />
+</AdminLayout>

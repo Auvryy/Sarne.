@@ -1,0 +1,155 @@
+---
+import '../styles/global.css';
+import BrandMark from '../components/BrandMark.astro';
+import PostcardHost from '../components/PostcardHost.svelte';
+
+interface Props {
+  title: string;
+  activeNav?: 'stories' | 'editor' | 'media' | 'settings' | 'security';
+}
+
+const { title, activeNav = 'stories' } = Astro.props;
+const session = Astro.locals.session;
+const csrfToken = session?.csrfToken || '';
+const username = session?.username || 'admin';
+
+const navItems = [
+  { id: 'stories', label: 'Stories', href: '/admin' },
+  { id: 'editor', label: 'New story', href: '/admin/editor' },
+  { id: 'media', label: 'Media', href: '/admin/media' },
+  { id: 'settings', label: 'Settings', href: '/admin/settings' },
+  { id: 'security', label: 'Security', href: '/admin/security' },
+] as const;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="sarne-csrf" content={csrfToken} />
+    <title>{title} · Sarne Studio</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="min-h-[100dvh] bg-[#FDFDFC] text-[#18181B] antialiased overflow-x-hidden">
+    <div class="min-h-[100dvh] grid grid-cols-1 lg:grid-cols-[240px_1fr]">
+      <!-- Desktop left studio sidebar -->
+      <aside class="hidden lg:flex flex-col justify-between border-r border-[#E7E5E4] bg-[#FDFDFC] sticky top-0 h-[100dvh] px-5 py-6">
+        <div>
+          <a href="/admin" class="inline-flex items-center gap-2.5 text-[#18181B] px-2 hover:opacity-75 transition-opacity">
+            <BrandMark size={24} />
+            <span class="font-sans text-[19px] font-semibold tracking-[-0.03em]">Sarne</span>
+            <span class="text-[11px] font-medium uppercase tracking-[0.1em] text-[#68686E] ml-0.5">Studio</span>
+          </a>
+
+          <nav aria-label="Admin navigation" class="mt-9 flex flex-col gap-1">
+            {navItems.map((item) => {
+              const active = activeNav === item.id;
+              return (
+                <a
+                  href={item.href}
+                  class={`px-3 py-2.5 rounded-xl text-[14px] transition-colors ${
+                    active
+                      ? 'bg-[#18181B] text-[#FDFDFC] font-medium'
+                      : 'text-[#3F3F46] hover:bg-[#F5F5F4] hover:text-[#18181B]'
+                  }`}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div class="border-t border-[#E7E5E4] pt-4 space-y-2">
+          <div class="px-2">
+            <p class="text-[11px] uppercase tracking-[0.1em] text-[#68686E]">Signed in as</p>
+            <p class="text-[14px] font-medium text-[#18181B] truncate mt-0.5">{username}</p>
+          </div>
+
+          <a
+            href="/"
+            class="flex items-center justify-between px-2 py-2 rounded-lg text-[13px] text-[#3F3F46] hover:bg-[#F5F5F4] hover:text-[#18181B] transition-colors"
+          >
+            <span>View live blog</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+
+          <button
+            type="button"
+            data-admin-logout
+            class="w-full text-left px-2 py-2 rounded-lg text-[13px] text-[#68686E] hover:bg-[#F5F5F4] hover:text-[#18181B] transition-colors cursor-pointer"
+          >
+            Sign out
+          </button>
+        </div>
+      </aside>
+
+      <!-- Mobile / tablet top studio bar -->
+      <div class="lg:hidden sticky top-0 z-30 bg-[#FDFDFC]/95 backdrop-blur-md border-b border-[#E7E5E4]">
+        <div class="px-4 h-14 flex items-center justify-between gap-3">
+          <a href="/admin" class="inline-flex items-center gap-2 text-[#18181B] shrink-0">
+            <BrandMark size={22} />
+            <span class="font-sans text-[17px] font-semibold tracking-[-0.03em]">Studio</span>
+          </a>
+
+          <div class="flex items-center gap-3 shrink-0">
+            <a href="/" class="text-[13px] text-[#68686E] hover:text-[#18181B]">Blog ↗</a>
+            <button
+              type="button"
+              data-admin-logout
+              class="text-[13px] font-medium text-[#18181B] hover:opacity-65 cursor-pointer"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+
+        <nav
+          aria-label="Admin navigation"
+          class="px-4 pb-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar"
+        >
+          {navItems.map((item) => {
+            const active = activeNav === item.id;
+            return (
+              <a
+                href={item.href}
+                class={`shrink-0 px-3 py-1.5 rounded-full text-[13px] whitespace-nowrap transition-colors ${
+                  active
+                    ? 'bg-[#18181B] text-[#FDFDFC] font-medium'
+                    : 'bg-[#FFFFFF] text-[#3F3F46] border border-[#E7E5E4]'
+                }`}
+              >
+                {item.label}
+              </a>
+            );
+          })}
+        </nav>
+      </div>
+
+      <!-- Main studio content area -->
+      <main class="min-w-0">
+        <slot />
+      </main>
+    </div>
+
+    <PostcardHost client:idle />
+
+    <script>
+      import { adminFetch } from '../lib/adminClient';
+      document.querySelectorAll('[data-admin-logout]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          await adminFetch('/api/auth/logout', { method: 'POST' });
+          window.location.href = '/admin/login';
+        });
+      });
+    </script>
+  </body>
+</html>

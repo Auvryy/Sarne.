@@ -1,0 +1,54 @@
+---
+import '../../styles/global.css';
+import BrandMark from '../../components/BrandMark.astro';
+import AdminLoginForm from '../../components/admin/AdminLoginForm.svelte';
+import { getAdminConfig } from '../../lib/server/env';
+
+if (Astro.locals.session) {
+  return Astro.redirect('/admin');
+}
+
+const config = getAdminConfig();
+const nextUrl = Astro.url.searchParams.get('next') || '/admin';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Sign in · Sarne Studio</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="min-h-[100dvh] grid place-items-center bg-[#FDFDFC] text-[#18181B] px-5 py-12 antialiased">
+    <div class="w-full max-w-[420px]">
+      <div class="text-center mb-8">
+        <a href="/" class="inline-flex items-center gap-2.5 text-[#18181B] hover:opacity-75 transition-opacity">
+          <BrandMark size={28} />
+          <span class="font-sans text-[22px] font-semibold tracking-[-0.035em]">Sarne</span>
+        </a>
+        <h1 class="mt-5 font-serif text-[36px] font-normal leading-tight tracking-[-0.025em] text-[#18181B]">
+          Author Studio
+        </h1>
+        <p class="mt-2 text-[14px] text-[#68686E]">
+          Private workspace protected by scrypt sessions, CSRF tokens, and rate limiting.
+        </p>
+      </div>
+
+      <div class="rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF] p-6 sm:p-7 shadow-[0_2px_16px_rgba(24,24,27,0.03)]">
+        <AdminLoginForm client:load configured={config.configured} nextUrl={nextUrl} />
+      </div>
+
+      <p class="mt-6 text-center text-[13px] text-[#68686E]">
+        <a href="/" class="hover:text-[#18181B] transition-colors">← Back to public blog</a>
+      </p>
+    </div>
+  </body>
+</html>
