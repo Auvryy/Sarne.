@@ -258,6 +258,39 @@ async function run() {
     assert.ok(traversal.status === 400 || traversal.status === 404, 'Path traversal must be rejected');
     console.log('✓ 7. Magic-byte upload validation, safe serving, and traversal defense verified');
 
+    // 9. Full-text public search returns published body matches & never leaks drafts
+    const secretDraftPayload = {
+      ...draftPayload,
+      title: 'Hidden Draft Verification',
+      status: 'draft',
+      bodyMarkdown: 'Top secret draft phrase zxqv_draft_only_991.',
+    };
+    const secretDraftRes = await fetch(`${BASE}/api/admin/stories`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: BASE,
+        Cookie: cookiePair,
+        'X-CSRF-Token': csrfToken,
+      },
+      body: JSON.stringify(secretDraftPayload),
+    });
+    assert.equal(secretDraftRes.status, 201, 'Secret draft creation must succeed');
+
+    const bodySearch = await (await fetch(`${BASE}/api/search?q=perspiciatis`)).json();
+    assert.ok(
+      Array.isArray(bodySearch.results) && bodySearch.results.length >= 1,
+      'Full-text search must match essay body words'
+    );
+    assert.ok(
+      bodySearch.results.some((r) => typeof r.snippet === 'string' && r.snippet.length > 0),
+      'Full-text body search must return snippet'
+    );
+
+    const draftSearch = await (await fetch(`${BASE}/api/search?q=zxqv_draft_only_991`)).json();
+    assert.equal(draftSearch.results.length, 0, 'Public search must NEVER leak draft stories');
+    console.log('✓ 9. Full-text search matches published body text and hides drafts');
+
     // 8. Logout revokes session server-side
     const logoutRes = await fetch(`${BASE}/api/auth/logout`, {
       method: 'POST',
