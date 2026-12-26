@@ -10,6 +10,14 @@ function escapeHtml(text: string): string {
     .replaceAll("'", '&#39;');
 }
 
+function isSafeMediaSrc(src: string): boolean {
+  return (src.startsWith('/') && !src.startsWith('//')) || /^https?:\/\//i.test(src);
+}
+
+function isVideoSrc(src: string): boolean {
+  return /\.(mp4|webm)(\?.*)?$/i.test(src);
+}
+
 function buildPostcardCalloutHtml(location?: string): string {
   const loc = escapeHtml(location || 'This story');
   return `<div class="my-10 rounded-2xl bg-[#FCF8F0] border border-[#E7E5E4] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 not-prose" data-postcard-callout>
@@ -24,7 +32,19 @@ function buildPostcardCalloutHtml(location?: string): string {
 export function renderSafeMarkdown(markdown: string, postcardLocation?: string): string {
   // Replace standalone [postcard] lines with a placeholder token before marked parsing
   const TOKEN = 'SARNE_POSTCARD_CALLOUT_SLOT';
-  const prepared = (markdown || '').replace(/^\s*\[postcard\]\s*$/gim, `\n\n${TOKEN}\n\n`);
+  let prepared = (markdown || '').replace(/^\s*\[postcard\]\s*$/gim, `\n\n${TOKEN}\n\n`);
+
+  // Convert Markdown image syntax pointing to .mp4 / .webm into clean responsive HTML5 video figures
+  prepared = prepared.replace(
+    /!\[([^\]]*)\]\(([^)\s]+)\)/g,
+    (full, altRaw: string, srcRaw: string) => {
+      if (!isVideoSrc(srcRaw) || !isSafeMediaSrc(srcRaw)) return full;
+      const safeSrc = escapeHtml(srcRaw);
+      const caption = altRaw.trim();
+      const captionHtml = caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : '';
+      return `\n\n<figure class="editorial-media"><video src="${safeSrc}" controls playsinline preload="metadata"></video>${captionHtml}</figure>\n\n`;
+    }
+  );
 
   const rawHtml = marked.parse(prepared, {
     async: false,
@@ -51,6 +71,8 @@ export function renderSafeMarkdown(markdown: string, postcardLocation?: string):
       'pre',
       'a',
       'img',
+      'video',
+      'source',
       'figure',
       'figcaption',
       'table',
@@ -63,11 +85,16 @@ export function renderSafeMarkdown(markdown: string, postcardLocation?: string):
     allowedAttributes: {
       a: ['href', 'title', 'target', 'rel'],
       img: ['src', 'alt', 'title', 'loading'],
+      video: ['src', 'controls', 'playsinline', 'muted', 'loop', 'preload', 'poster', 'class'],
+      source: ['src', 'type'],
+      figure: ['class'],
       code: ['class'],
     },
     allowedSchemes: ['http', 'https', 'mailto'],
     allowedSchemesByTag: {
       img: ['http', 'https'],
+      video: ['http', 'https'],
+      source: ['http', 'https'],
     },
     allowProtocolRelative: false,
     transformTags: {
@@ -84,9 +111,7 @@ export function renderSafeMarkdown(markdown: string, postcardLocation?: string):
       },
       img: (tagName, attribs) => {
         const src = attribs.src || '';
-        // Only allow same-origin relative paths or https/http images
-        const safeSrc =
-          src.startsWith('/') || /^https?:\/\//i.test(src) ? src : '';
+        const safeSrc = isSafeMediaSrc(src) ? src : '';
         return {
           tagName,
           attribs: {
@@ -94,6 +119,33 @@ export function renderSafeMarkdown(markdown: string, postcardLocation?: string):
             alt: attribs.alt || '',
             ...(attribs.title ? { title: attribs.title } : {}),
             loading: 'lazy',
+          },
+        };
+      },
+      video: (tagName, attribs) => {
+        const src = attribs.src || '';
+        const safeSrc = src && isSafeMediaSrc(src) ? src : '';
+        return {
+          tagName,
+          attribs: {
+            ...(safeSrc ? { src: safeSrc } : {}),
+            controls: 'controls',
+            playsinline: 'playsinline',
+            preload: attribs.preload || 'metadata',
+            ...(attribs.muted !== undefined ? { muted: 'muted' } : {}),
+            ...(attribs.loop !== undefined ? { loop: 'loop' } : {}),
+            ...(attribs.poster && isSafeMediaSrc(attribs.poster) ? { poster: attribs.poster } : {}),
+          },
+        };
+      },
+      source: (tagName, attribs) => {
+        const src = attribs.src || '';
+        const safeSrc = src && isSafeMediaSrc(src) ? src : '';
+        return {
+          tagName,
+          attribs: {
+            ...(safeSrc ? { src: safeSrc } : {}),
+            ...(attribs.type ? { type: attribs.type } : {}),
           },
         };
       },
