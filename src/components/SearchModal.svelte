@@ -3,6 +3,10 @@
   import type { StorySummary } from '../lib/stories';
   import { OPEN_SEARCH_EVENT } from '../lib/readingList.svelte';
 
+  interface SearchResult extends StorySummary {
+    snippet?: string;
+  }
+
   interface Props {
     stories: StorySummary[];
   }
@@ -13,8 +17,10 @@
   let query = $state('');
   let activeIndex = $state(0);
   let inputEl = $state<HTMLInputElement | null>(null);
+  let remoteResults = $state<SearchResult[] | null>(null);
+  let searching = $state(false);
 
-  const filtered = $derived.by(() => {
+  const localResults = $derived.by<SearchResult[]>(() => {
     const q = query.trim().toLowerCase();
     if (!q) return stories.slice(0, 5);
     return stories.filter(
@@ -26,10 +32,51 @@
     );
   });
 
+  const displayedResults = $derived(
+    query.trim() && remoteResults !== null ? remoteResults : localResults
+  );
+
+  // Debounced full-text SQLite search (matches full essay body + returns snippets)
+  $effect(() => {
+    if (!open) return;
+    const q = query.trim();
+    if (!q) {
+      remoteResults = null;
+      searching = false;
+      return;
+    }
+
+    const controller = new AbortController();
+    searching = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, {
+          signal: controller.signal,
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { results?: SearchResult[] };
+          if (Array.isArray(data.results)) {
+            remoteResults = data.results;
+          }
+        }
+      } catch {
+        // Ignore aborts; keep instant local results visible.
+      } finally {
+        if (!controller.signal.aborted) searching = false;
+      }
+    }, 180);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  });
+
   $effect(() => {
     const handleOpen = () => {
       open = true;
       query = '';
+      remoteResults = null;
       activeIndex = 0;
       requestAnimationFrame(() => inputEl?.focus());
     };
@@ -40,15 +87,17 @@
         open = false;
       } else if (event.key === 'ArrowDown') {
         event.preventDefault();
-        if (filtered.length > 0) activeIndex = (activeIndex + 1) % filtered.length;
+        if (displayedResults.length > 0) {
+          activeIndex = (activeIndex + 1) % displayedResults.length;
+        }
       } else if (event.key === 'ArrowUp') {
         event.preventDefault();
-        if (filtered.length > 0) {
-          activeIndex = (activeIndex - 1 + filtered.length) % filtered.length;
+        if (displayedResults.length > 0) {
+          activeIndex = (activeIndex - 1 + displayedResults.length) % displayedResults.length;
         }
-      } else if (event.key === 'Enter' && filtered[activeIndex]) {
+      } else if (event.key === 'Enter' && displayedResults[activeIndex]) {
         event.preventDefault();
-        window.location.href = `/stories/${filtered[activeIndex].slug}`;
+        window.location.href = `/stories/${displayedResults[activeIndex].slug}`;
       }
     };
 
@@ -72,6 +121,13 @@
       document.body.style.overflow = '';
     };
   });
+
+  function clearQuery() {
+    query = '';
+    remoteResults = null;
+    activeIndex = 0;
+    inputEl?.focus();
+  }
 </script>
 
 {#if open}
@@ -98,9 +154,21 @@
           bind:this={inputEl}
           bind:value={query}
           type="text"
-          placeholder="Search stories, topics, or postcard places..."
+          placeholder="Search stories, body text, topics, or postcard places..."
           class="w-full bg-transparent text-[16px] text-[#18181B] placeholder:text-[#68686E] focus:outline-none"
         />
+        {#if query}
+          <button
+            type="button"
+            onclick={clearQuery}
+            aria-label="Clear search"
+            class="shrink-0 w-7 h-7 rounded-full text-[#68686E] hover:text-[#18181B] hover:bg-[#F5F5F4] transition-colors inline-flex items-center justify-center cursor-pointer"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </button>
+        {/if}
         <button
           type="button"
           onclick={() => (open = false)}
@@ -125,43 +193,52 @@
       {/if}
 
       <div class="max-h-[55vh] overflow-y-auto p-2.5">
-        {#if filtered.length === 0}
+        {#if displayedResults.length === 0}
           <div class="py-10 text-center">
-            <p class="font-serif text-[20px] text-[#18181B]">No matching stories</p>
-            <p class="text-[14px] text-[#68686E] mt-1">Try searching for a topic or city name.</p>
+            <p class="font-serif text-[20px] text-[#18181B]">
+              {searching ? 'Searching essays…' : 'No matching stories'}
+            </p>
+            <p class="text-[14px] text-[#68686E] mt-1">
+              {searching ? 'Checking full article text.' : 'Try searching for a keyword, topic, or city name.'}
+            </p>
           </div>
         {:else}
           <ul class="space-y-1">
-            {#each filtered as story, idx (story.slug)}
+            {#each displayedResults as story, idx (story.slug)}
               <li>
                 <a
                   href={`/stories/${story.slug}`}
                   onmouseenter={() => (activeIndex = idx)}
-                  class={`flex items-center gap-4 p-2.5 rounded-xl transition-colors ${
+                  class={`flex items-start gap-4 p-2.5 rounded-xl transition-colors ${
                     idx === activeIndex ? 'bg-[#F5F5F4]' : 'hover:bg-[#F5F5F4]'
                   }`}
                 >
                   <img
                     src={story.coverImage}
                     alt={story.coverAlt}
-                    class="w-14 h-11 rounded-lg object-cover shrink-0 bg-[#E7E5E4]"
+                    class="w-14 h-11 rounded-lg object-cover shrink-0 bg-[#E7E5E4] mt-0.5"
                   />
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-2 text-[12px] text-[#68686E]">
                       <span class="font-medium text-[#18181B]">{story.topic}</span>
                       <span>·</span>
-                      <span>{story.postcard.location}</span>
+                      <span class="truncate">{story.postcard.location}</span>
                     </div>
                     <p class="font-serif text-[19px] leading-snug text-[#18181B] truncate">
                       {story.fullTitle}
                     </p>
+                    {#if story.snippet}
+                      <p class="text-[12px] text-[#68686E] line-clamp-2 mt-0.5 leading-relaxed">
+                        {story.snippet}
+                      </p>
+                    {/if}
                   </div>
                   <svg
                     width="15"
                     height="15"
                     viewBox="0 0 16 16"
                     fill="none"
-                    class="text-[#68686E] shrink-0"
+                    class="text-[#68686E] shrink-0 mt-3"
                     aria-hidden="true"
                   >
                     <path
@@ -181,7 +258,15 @@
 
       <div class="px-5 py-2.5 border-t border-[#E7E5E4] flex items-center justify-between text-[12px] text-[#68686E]">
         <span>Use ↑ ↓ to navigate · Enter to open</span>
-        <span class="tabular-nums">{stories.length} stories</span>
+        <span class="tabular-nums">
+          {#if searching}
+            Searching…
+          {:else if query.trim()}
+            {displayedResults.length} {displayedResults.length === 1 ? 'result' : 'results'}
+          {:else}
+            {stories.length} stories
+          {/if}
+        </span>
       </div>
     </div>
   </div>

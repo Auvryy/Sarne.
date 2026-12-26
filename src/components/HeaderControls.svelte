@@ -35,6 +35,23 @@
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         openSearch();
+      } else if (
+        event.key === '/' &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey
+      ) {
+        const target = event.target as HTMLElement | null;
+        const tag = target?.tagName?.toLowerCase();
+        if (
+          tag !== 'input' &&
+          tag !== 'textarea' &&
+          tag !== 'select' &&
+          !target?.isContentEditable
+        ) {
+          event.preventDefault();
+          openSearch();
+        }
       } else if (event.key === 'Escape') {
         topicsOpen = false;
         mobileMenuOpen = false;
