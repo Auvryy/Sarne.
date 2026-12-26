@@ -1,15 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
   <rect width="32" height="32" rx="8" fill="#FDFDFC"/>
-  <g transform="translate(16 16)" fill="#18181B">
-    <rect x="-1.6" y="-12" width="3.2" height="8.5" rx="1.6"/>
-    <rect x="-1.6" y="-12" width="3.2" height="8.5" rx="1.6" transform="rotate(36)"/>
-    <rect x="-1.6" y="-12" width="3.2" height="8.5" rx="1.6" transform="rotate(72)"/>
-    <rect x="-1.6" y="-12" width="3.2" height="8.5" rx="1.6" transform="rotate(108)"/>
-    <rect x="-1.6" y="-12" width="3.2" height="8.5" rx="1.6" transform="rotate(144)"/>
-    <rect x="-1.6" y="-12" width="3.2" height="8.5" rx="1.6" transform="rotate(180)"/>
-    <rect x="-1.6" y="-12" width="3.2" height="8.5" rx="1.6" transform="rotate(216)"/>
-    <rect x="-1.6" y="-12" width="3.2" height="8.5" rx="1.6" transform="rotate(252)"/>
-    <rect x="-1.6" y="-12" width="3.2" height="8.5" rx="1.6" transform="rotate(288)"/>
-    <rect x="-1.6" y="-12" width="3.2" height="8.5" rx="1.6" transform="rotate(324)"/>
+  <g transform="translate(16 16) scale(0.82) translate(-16 -16)">
+    <path d="M 29.11 10.55 L 11.60 10.55 A 1.8 1.8 0 0 0 11.60 14.15 L 30.08 14.15 A 14.2 14.2 0 0 1 2.89 21.45 L 20.40 21.45 A 1.8 1.8 0 0 0 20.40 17.85 L 1.92 17.85 A 14.2 14.2 0 0 1 29.11 10.55 Z" fill="#18181B"/>
   </g>
 </svg>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { StorySummary } from '../lib/stories';
+  import BrandMark from './BrandMark.svelte';
   import StampBadge from './StampBadge.svelte';
 
   interface Props {
@@ -11,7 +12,6 @@
   let activeIndex = $state(0);
   const count = $derived(stories.length);
   const current = $derived(stories[activeIndex] ?? stories[0]);
-  const spokes = Array.from({ length: 10 }, (_, i) => i * 36);
 
   function prev() {
     if (count <= 1) return;
@@ -70,21 +70,7 @@
       <div class="relative z-10 flex-1 flex flex-col justify-end px-6 sm:px-11 md:px-12 pb-6 sm:pb-10 pt-36">
         <div class="max-w-[680px]">
           <div class="inline-flex items-center gap-2.5 text-[#FDFDFC]/95 mb-4 sm:mb-5">
-            <svg width="20" height="20" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-              <g transform="translate(16 16)">
-                {#each spokes as angle}
-                  <rect
-                    x="-1.8"
-                    y="-14.2"
-                    width="3.6"
-                    height="10.2"
-                    rx="1.8"
-                    fill="currentColor"
-                    transform={`rotate(${angle})`}
-                  />
-                {/each}
-              </g>
-            </svg>
+            <BrandMark size={20} />
             <span class="text-[12px] font-semibold uppercase tracking-[0.14em]">
               Featured story
             </span>

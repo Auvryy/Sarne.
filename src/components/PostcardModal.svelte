@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { StorySummary } from '../lib/stories';
+  import BrandMark from './BrandMark.svelte';
   import { buildPostmarkSvg, buildStampSvg, svgToDataUrl } from '../lib/stamps';
   import { exportPostcardPng } from '../lib/postcardCanvas';
 
@@ -18,8 +19,6 @@
     svgToDataUrl(buildStampSvg(story.postcard.stampLabel, story.postcard.stampPalette))
   );
   const postmarkUrl = $derived(svgToDataUrl(buildPostmarkSvg(story.postcard.location)));
-
-  const spokes = Array.from({ length: 10 }, (_, i) => i * 36);
 
   async function handleDownload() {
     if (downloading) return;
@@ -66,21 +65,7 @@
   <!-- Top modal bar -->
   <div class="w-full max-w-[1160px] mx-auto flex items-center justify-between gap-4 shrink-0">
     <div class="inline-flex items-center gap-2.5 text-[#FDFDFC]">
-      <svg width="22" height="22" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-        <g transform="translate(16 16)">
-          {#each spokes as angle}
-            <rect
-              x="-1.8"
-              y="-14.2"
-              width="3.6"
-              height="10.2"
-              rx="1.8"
-              fill="currentColor"
-              transform={`rotate(${angle})`}
-            />
-          {/each}
-        </g>
-      </svg>
+      <BrandMark size={22} />
       <span class="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#FDFDFC]/90">
         Sarne Postcards
       </span>
@@ -109,21 +94,7 @@
             <div class="p-6 sm:p-10 md:pr-9 flex flex-col justify-between md:border-r md:border-[#DDD6C9] border-b border-[#DDD6C9] md:border-b-0">
               <div>
                 <div class="inline-flex items-center gap-2.5 text-[#1E2E42] mb-6 sm:mb-8">
-                  <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                    <g transform="translate(16 16)">
-                      {#each spokes as angle}
-                        <rect
-                          x="-1.8"
-                          y="-14.2"
-                          width="3.6"
-                          height="10.2"
-                          rx="1.8"
-                          fill="currentColor"
-                          transform={`rotate(${angle})`}
-                        />
-                      {/each}
-                    </g>
-                  </svg>
+                  <BrandMark size={26} />
                   <span class="font-sans text-[26px] font-semibold tracking-[-0.03em]">Sarne</span>
                 </div>
 

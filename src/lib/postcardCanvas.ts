@@ -1,4 +1,5 @@
 import type { StorySummary } from './stories';
+import { drawBrandMark } from './brandMark';
 import { buildPostmarkSvg, buildStampSvg, svgToDataUrl } from './stamps';
 
 const WIDTH = 1600;
@@ -79,21 +80,6 @@ function drawAirmailBorder(ctx: CanvasRenderingContext2D): void {
   }
 }
 
-function drawSunburst(ctx: CanvasRenderingContext2D, cx: number, cy: number, radius: number): void {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.fillStyle = '#1E2E42';
-  for (let i = 0; i < 10; i++) {
-    ctx.save();
-    ctx.rotate((i * Math.PI * 2) / 10);
-    ctx.beginPath();
-    ctx.roundRect(-radius * 0.13, -radius, radius * 0.26, radius * 0.68, radius * 0.13);
-    ctx.fill();
-    ctx.restore();
-  }
-  ctx.restore();
-}
-
 export async function exportPostcardPng(
   story: StorySummary,
   side: 'message' | 'photo'
@@ -129,7 +115,7 @@ export async function exportPostcardPng(
     ctx.stroke();
 
     // Brand mark + wordmark
-    drawSunburst(ctx, 134, 146, 30);
+    drawBrandMark(ctx, 134, 146, 30, '#1E2E42');
     ctx.fillStyle = '#1E2E42';
     ctx.font = '600 46px Inter, system-ui, sans-serif';
     ctx.fillText('Sarne', 184, 162);
