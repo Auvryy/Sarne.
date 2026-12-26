@@ -1,6 +1,6 @@
 # Sarne
 
-A quiet, single-author blog by **Andy Sarne** built with **Astro 5**, **Svelte 5**, **SQLite**, and **Tailwind CSS v4** — featuring a hardened Admin Studio, paste-ready image uploads, date/time backdating, and downloadable 3D postcards.
+A quiet, single-author blog by **Andy Sarne** built with **Astro 5**, **Svelte 5**, **SQLite**, and **Tailwind CSS v4** — featuring a private Admin Studio, multi-file image/GIF/video uploads, date/time backdating, and downloadable 3D postcards.
 
 ## Stack
 
@@ -16,7 +16,7 @@ A quiet, single-author blog by **Andy Sarne** built with **Astro 5**, **Svelte 5
 - **Asymmetric blog feed** with topic filtering, progressive loading, and clickable topic links
 - **Full-text search** (`/` or `⌘K`) across titles, topics, locations, and full article text (drafts stay hidden)
 - **Sarne Postcards** — Custom SVG postage stamps and 3D-flippable airmail postcards with 2× PNG download
-- **Hardened Admin Studio (`/admin`)** — Salted `scrypt` login, revocable SQLite sessions, CSRF & Origin checks, brute-force rate limiting, magic-byte image validation, paste-to-upload composer, **date + time backdating**, live preview, media library, site settings, and audit log
+- **Admin Studio (`/admin`)** — Single-owner workspace with authenticated sessions, CSRF protection, rate limiting, multi-file image, GIF, and MP4/WebM uploads (with HTTP Range streaming), **date + time backdating**, live preview, media library, and site settings
 
 ## Getting Started
 
@@ -33,7 +33,7 @@ npm run dev           # starts local dev server at http://localhost:4321
 | `npm run check` | Run Astro and TypeScript diagnostics |
 | `npm run build` | Build standalone server to `dist/` |
 | `npm run start` | Run the built production server |
-| `npm run test:security` | Run automated security, search, and backdating checks |
+| `npm run test:security` | Run automated security, media, search, and backdating checks |
 
 ## Project Structure
 

@@ -51,8 +51,7 @@
       Configure your owner credentials first.
     </p>
     <p class="mt-2 text-[14px] leading-relaxed text-[#52525B]">
-      No default password is ever shipped. Run the setup helper in your terminal to generate a
-      salted <code class="px-1.5 py-0.5 rounded bg-[#FFFFFF] border border-[#E7E5E4] text-[12px]">scrypt</code> password hash and session secret inside your gitignored <code class="px-1.5 py-0.5 rounded bg-[#FFFFFF] border border-[#E7E5E4] text-[12px]">.env</code>:
+      Admin credentials are not configured yet. Run <code class="px-1.5 py-0.5 rounded bg-[#FFFFFF] border border-[#E7E5E4] text-[12px]">npm run admin:setup</code> on the server and restart to sign in.
     </p>
     <pre class="mt-4 p-3.5 rounded-xl bg-[#18181B] text-[#FDFDFC] text-[13px] overflow-x-auto"><code>npm run admin:setup</code></pre>
     <p class="mt-3 text-[13px] text-[#68686E]">
@@ -72,7 +71,7 @@
         autocomplete="username"
         required
         bind:value={username}
-        placeholder="sarne"
+        placeholder="Username"
         class="w-full h-11 px-3.5 rounded-xl bg-[#FFFFFF] border border-[#E7E5E4] text-[15px] text-[#18181B] placeholder:text-[#68686E]/70 focus:outline-none focus:border-[#18181B] transition-colors"
       />
     </div>

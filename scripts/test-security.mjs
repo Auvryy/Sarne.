@@ -173,7 +173,7 @@ async function run() {
       coverAlt: 'Formue workbench screenshot',
       featured: false,
       postcard: {
-        location: 'Laguna, Philippines',
+        location: 'Philippines',
         stampLabel: 'TEST',
         stampPalette: 'alpine',
         greeting: 'Hey there,',

@@ -109,8 +109,8 @@
   let featured = $state(initialStory?.featured || false);
   let featuredOrder = $state<number>(initialStory?.featuredOrder || 1);
 
-  let postcardLocation = $state(initialStory?.postcard.location || 'Laguna, Philippines');
-  let postcardStampLabel = $state(initialStory?.postcard.stampLabel || 'LAGUNA');
+  let postcardLocation = $state(initialStory?.postcard.location || 'Philippines');
+  let postcardStampLabel = $state(initialStory?.postcard.stampLabel || 'SARNE');
   let postcardStampPalette = $state<StampPalette>(
     initialStory?.postcard.stampPalette || 'terracotta'
   );

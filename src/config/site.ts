@@ -20,8 +20,8 @@ export const SITE = {
     name: 'Andy Sarne',
     role: 'Developer & Builder',
     avatar: '/images/author-avatar.jpg',
-    bio: 'I am Andy Gabriel Sarne (@Auvryy), an IT student from Laguna, Philippines. I build web apps, mobile platforms, and terminal tools on Arch Linux and Neovim.',
-    location: 'Laguna, Philippines',
+    bio: 'I am Andy Sarne (@Auvryy), a developer from the Philippines. I build web apps, mobile platforms, and terminal tools on Arch Linux and Neovim.',
+    location: 'Philippines',
     email: 'https://github.com/Auvryy',
   },
 } as const;
