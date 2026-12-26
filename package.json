@@ -3,22 +3,33 @@
   "type": "module",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check"
+    "start": "node ./dist/server/entry.mjs",
+    "check": "astro check",
+    "admin:setup": "node ./scripts/admin-setup.mjs",
+    "test:security": "node ./scripts/test-security.mjs"
   },
   "dependencies": {
     "@astrojs/mdx": "^4.3.0",
+    "@astrojs/node": "^9.5.5",
     "@astrojs/svelte": "^7.0.8",
     "@tailwindcss/vite": "^4.1.4",
     "astro": "^5.7.0",
+    "marked": "^18.4.4",
+    "sanitize-html": "^2.19.0",
     "svelte": "^5.28.0",
     "tailwindcss": "^4.1.4"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.4",
+    "@types/node": "^26.6.12",
+    "@types/sanitize-html": "^2.16.2",
     "typescript": "^5.8.3"
   }
 }

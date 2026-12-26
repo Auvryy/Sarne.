@@ -5,11 +5,16 @@ dist/
 # Dependencies
 node_modules/
 
-# Environment & local files
-.env*
+# Environment & local files (keep .env.example tracked)
+.env
+.env.*
+!.env.example
 .DS_Store
 *.local
 *.tsbuildinfo
+
+# Local SQLite database and uploaded media (never commit)
+data/
 
 # Local QA artifacts
 qa-artifacts/
