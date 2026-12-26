@@ -40,6 +40,20 @@
     '/images/placeholder-listening.svg',
   ];
 
+  const TOPIC_DEFAULT_COVER: Record<Topic, string> = {
+    Design: '/images/placeholder-design.svg',
+    Travel: '/images/placeholder-travel.svg',
+    Photography: '/images/placeholder-photography.svg',
+    Culture: '/images/placeholder-culture.svg',
+    Lifestyle: '/images/placeholder-lifestyle.svg',
+  };
+
+  function handleTopicChange() {
+    if (!storyId && PLACEHOLDER_COVERS.includes(coverImage)) {
+      coverImage = TOPIC_DEFAULT_COVER[topic];
+    }
+  }
+
   let storyId = $state<string | null>(initialStory?.id || null);
   let title = $state(initialStory?.title || '');
   let titleItalic = $state(initialStory?.titleItalic || '');
@@ -369,7 +383,7 @@
         <select
           bind:value={status}
           aria-label="Story status"
-          class="h-9 px-3 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[12px] font-medium text-[#18181B] focus:outline-none focus:border-[#18181B]"
+          class="h-9 px-3 py-0 leading-none rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[12px] font-medium text-[#18181B] focus:outline-none focus:border-[#18181B]"
         >
           <option value="draft">Draft</option>
           <option value="published">Published</option>
@@ -671,6 +685,7 @@
             <select
               id="meta-topic"
               bind:value={topic}
+              onchange={handleTopicChange}
               class="w-full h-9 px-2.5 rounded-lg border border-[#E7E5E4] bg-[#FDFDFC] text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
             >
               {#each TOPICS as t}

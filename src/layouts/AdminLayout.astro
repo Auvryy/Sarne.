@@ -121,6 +121,8 @@ const navItems = [
             return (
               <a
                 href={item.href}
+                aria-current={active ? 'page' : undefined}
+                data-mobile-nav-chip
                 class={`shrink-0 px-3 py-1.5 rounded-full text-[13px] whitespace-nowrap transition-colors ${
                   active
                     ? 'bg-[#18181B] text-[#FDFDFC] font-medium'
@@ -150,6 +152,11 @@ const navItems = [
           window.location.href = '/admin/login';
         });
       });
+
+      const activeChip = document.querySelector('[data-mobile-nav-chip][aria-current="page"]');
+      if (activeChip instanceof HTMLElement) {
+        activeChip.scrollIntoView({ inline: 'center', block: 'nearest' });
+      }
     </script>
   </body>
 </html>
