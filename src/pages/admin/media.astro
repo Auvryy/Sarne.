@@ -1,0 +1,11 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import MediaManager from '../../components/admin/MediaManager.svelte';
+import { listMedia } from '../../lib/server/uploads';
+
+const media = listMedia();
+---
+
+<AdminLayout title="Media" activeNav="media">
+  <MediaManager client:load initialMedia={media} />
+</AdminLayout>

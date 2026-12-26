@@ -1,0 +1,191 @@
+<script lang="ts">
+  import type { AuditLogEntry } from '../../lib/server/security';
+  import { adminFetch, formatShortDate } from '../../lib/adminClient';
+
+  interface SessionSummary {
+    id: string;
+    username: string;
+    ip: string;
+    userAgent: string;
+    createdAt: string;
+    lastSeenAt: string;
+    expiresAt: string;
+    current: boolean;
+  }
+
+  interface Props {
+    initialSessions: SessionSummary[];
+    initialLogs: AuditLogEntry[];
+    productionMode: boolean;
+    trustProxyEnabled: boolean;
+  }
+
+  let { initialSessions, initialLogs, productionMode, trustProxyEnabled }: Props = $props();
+
+  let sessions = $state<SessionSummary[]>(initialSessions);
+  let logs = $state<AuditLogEntry[]>(initialLogs);
+  let revoking = $state(false);
+  let message = $state('');
+
+  const protections = [
+    { label: 'Password hashing', detail: 'Salted scrypt (N=16384, r=8, p=1) + timingSafeEqual' },
+    { label: 'Session cookies', detail: 'HMAC-signed, SHA-256 indexed in SQLite, HttpOnly, SameSite=Lax' },
+    { label: 'CSRF & Origin guard', detail: 'Per-session X-CSRF-Token + strict same-origin verification' },
+    { label: 'Brute-force limiter', detail: '5 failed attempts / 15 min per IP → 429 + Retry-After' },
+    { label: 'Upload validation', detail: 'Magic-byte sniffing (JPEG/PNG/WebP/GIF/AVIF only, SVG blocked, 10 MB max)' },
+    { label: 'XSS & headers', detail: 'sanitize-html Markdown pipeline, CSP, nosniff, DENY framing' },
+  ];
+
+  async function refresh() {
+    const res = await adminFetch('/api/admin/security');
+    if (res.ok) {
+      const data = await res.json();
+      sessions = data.sessions;
+      logs = data.auditLogs;
+    }
+  }
+
+  async function revokeOthers() {
+    revoking = true;
+    message = '';
+    try {
+      const res = await adminFetch('/api/admin/security/revoke-others', {
+        method: 'POST',
+      });
+      const data = await res.json();
+      if (res.ok) {
+        message = `Revoked ${data.revokedCount} other active session(s).`;
+        await refresh();
+      }
+    } finally {
+      revoking = false;
+    }
+  }
+</script>
+
+<div class="max-w-[1080px] mx-auto px-5 sm:px-8 py-8 sm:py-10 space-y-10">
+  <div class="pb-7 border-b border-[#E7E5E4] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div>
+      <p class="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#68686E]">Protection</p>
+      <h1 class="mt-2 font-serif text-[38px] sm:text-[46px] font-normal leading-none tracking-[-0.025em] text-[#18181B]">
+        Security
+      </h1>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 text-[12px]">
+      <span class="px-3 py-1 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[#18181B]">
+        Mode: <strong>{productionMode ? 'production' : 'local'}</strong>
+      </span>
+      <span class="px-3 py-1 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[#18181B]">
+        Proxy trust: <strong>{trustProxyEnabled ? 'enabled' : 'off'}</strong>
+      </span>
+    </div>
+  </div>
+
+  <!-- Protections matrix -->
+  <section>
+    <h2 class="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#68686E] mb-4">
+      Active Controls
+    </h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 border-t border-l border-[#E7E5E4] rounded-2xl overflow-hidden bg-[#FFFFFF]">
+      {#each protections as item}
+        <div class="p-4 border-r border-b border-[#E7E5E4]">
+          <p class="text-[13px] font-semibold text-[#18181B]">{item.label}</p>
+          <p class="text-[12px] text-[#68686E] mt-1 leading-relaxed">{item.detail}</p>
+        </div>
+      {/each}
+    </div>
+  </section>
+
+  <!-- Active sessions -->
+  <section>
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <h2 class="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#68686E]">
+        Active Sessions ({sessions.length})
+      </h2>
+      {#if sessions.length > 1}
+        <button
+          type="button"
+          disabled={revoking}
+          onclick={revokeOthers}
+          class="h-8 px-4 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[12px] font-medium text-[#18181B] hover:border-[#C5543E] hover:text-[#C5543E] transition-colors cursor-pointer"
+        >
+          {revoking ? 'Revoking...' : 'Revoke all other sessions'}
+        </button>
+      {/if}
+    </div>
+
+    {#if message}
+      <div class="mb-4 rounded-xl bg-[#18181B] text-[#FDFDFC] px-4 py-2 text-[13px] w-fit">
+        {message}
+      </div>
+    {/if}
+
+    <div class="rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF] overflow-x-auto">
+      <table class="w-full text-left text-[13px]">
+        <thead class="border-b border-[#E7E5E4] text-[11px] uppercase tracking-[0.08em] text-[#68686E]">
+          <tr>
+            <th class="px-4 py-3 font-semibold">Session</th>
+            <th class="px-4 py-3 font-semibold">IP</th>
+            <th class="px-4 py-3 font-semibold">Device / Agent</th>
+            <th class="px-4 py-3 font-semibold">Last seen</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-[#E7E5E4]">
+          {#each sessions as s (s.id)}
+            <tr>
+              <td class="px-4 py-3 whitespace-nowrap">
+                <span class="font-mono text-[12px] text-[#18181B]">{s.id}</span>
+                {#if s.current}
+                  <span class="ml-2 px-2 py-0.5 rounded-full bg-[#18181B] text-[#FDFDFC] text-[10px] font-medium">
+                    Current
+                  </span>
+                {/if}
+              </td>
+              <td class="px-4 py-3 whitespace-nowrap text-[#52525B]">{s.ip}</td>
+              <td class="px-4 py-3 max-w-[300px] truncate text-[#52525B]">{s.userAgent}</td>
+              <td class="px-4 py-3 whitespace-nowrap text-[#68686E] tabular-nums">{formatShortDate(s.lastSeenAt)}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Audit Log -->
+  <section>
+    <h2 class="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#68686E] mb-4">
+      Recent Audit Log
+    </h2>
+    <div class="rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF] overflow-x-auto">
+      <table class="w-full text-left text-[13px]">
+        <thead class="border-b border-[#E7E5E4] text-[11px] uppercase tracking-[0.08em] text-[#68686E]">
+          <tr>
+            <th class="px-4 py-3 font-semibold">Time</th>
+            <th class="px-4 py-3 font-semibold">Event</th>
+            <th class="px-4 py-3 font-semibold">Actor</th>
+            <th class="px-4 py-3 font-semibold">IP</th>
+            <th class="px-4 py-3 font-semibold">Detail</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-[#E7E5E4]">
+          {#if logs.length === 0}
+            <tr>
+              <td colspan="5" class="px-4 py-8 text-center text-[#68686E]">No audit events recorded yet.</td>
+            </tr>
+          {:else}
+            {#each logs as log (log.id)}
+              <tr>
+                <td class="px-4 py-2.5 whitespace-nowrap text-[#68686E] tabular-nums">{formatShortDate(log.createdAt)}</td>
+                <td class="px-4 py-2.5 whitespace-nowrap font-mono text-[12px] text-[#18181B]">{log.event}</td>
+                <td class="px-4 py-2.5 whitespace-nowrap text-[#52525B]">{log.actor}</td>
+                <td class="px-4 py-2.5 whitespace-nowrap text-[#68686E]">{log.ip}</td>
+                <td class="px-4 py-2.5 text-[#52525B]">{log.detail}</td>
+              </tr>
+            {/each}
+          {/if}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

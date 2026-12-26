@@ -1,0 +1,25 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import SecurityPanel from '../../components/admin/SecurityPanel.svelte';
+import { listActiveSessions } from '../../lib/server/auth';
+import { isProduction, trustProxy } from '../../lib/server/env';
+import { listAuditLogs } from '../../lib/server/security';
+
+const currentId = Astro.locals.session?.id || '';
+const sessions = listActiveSessions().map((s) => ({
+  ...s,
+  id: s.id.slice(0, 12),
+  current: s.id === currentId,
+}));
+const auditLogs = listAuditLogs(60);
+---
+
+<AdminLayout title="Security" activeNav="security">
+  <SecurityPanel
+    client:load
+    initialSessions={sessions}
+    initialLogs={auditLogs}
+    productionMode={isProduction()}
+    trustProxyEnabled={trustProxy()}
+  />
+</AdminLayout>

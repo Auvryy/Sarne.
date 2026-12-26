@@ -1,0 +1,11 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import SettingsManager from '../../components/admin/SettingsManager.svelte';
+import { getSiteSettings } from '../../lib/server/settingsRepo';
+
+const settings = getSiteSettings();
+---
+
+<AdminLayout title="Settings" activeNav="settings">
+  <SettingsManager client:load initialSettings={settings} />
+</AdminLayout>
