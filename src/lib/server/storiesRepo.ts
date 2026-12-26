@@ -1,0 +1,377 @@
+import crypto from 'node:crypto';
+import type { Topic } from '../../config/site';
+import type { StampPalette, StorySummary } from '../stories';
+import { getDb } from './db';
+
+export type StoryStatus = 'draft' | 'published';
+
+export interface StoryRecord extends StorySummary {
+  id: string;
+  status: StoryStatus;
+  bodyMarkdown: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoryInput {
+  slug?: string;
+  title: string;
+  titleItalic?: string | null;
+  topic: Topic;
+  status: StoryStatus;
+  publishedAt: string;
+  readTime?: string;
+  excerpt: string;
+  bodyMarkdown: string;
+  coverImage: string;
+  coverAlt: string;
+  featured: boolean;
+  featuredOrder?: number | null;
+  postcard: {
+    location: string;
+    stampLabel: string;
+    stampPalette: StampPalette;
+    greeting: string;
+    note: string;
+    signature: string;
+  };
+}
+
+interface StoryRow {
+  id: string;
+  slug: string;
+  title: string;
+  title_italic: string | null;
+  topic: Topic;
+  status: StoryStatus;
+  published_at: string;
+  read_time: string;
+  excerpt: string;
+  body_markdown: string;
+  cover_image: string;
+  cover_alt: string;
+  featured: number;
+  featured_order: number | null;
+  postcard_location: string;
+  postcard_stamp_label: string;
+  postcard_stamp_palette: StampPalette;
+  postcard_greeting: string;
+  postcard_note: string;
+  postcard_signature: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export function formatIsoDate(dateStr: string): string {
+  const safe = /^\d{4}-\d{2}-\d{2}/.test(dateStr) ? `${dateStr.slice(0, 10)}T00:00:00.000Z` : dateStr;
+  const date = new Date(safe);
+  if (Number.isNaN(date.getTime())) return dateStr;
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
+export function slugify(input: string): string {
+  return (
+    input
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 72) || `story-${Date.now()}`
+  );
+}
+
+export function computeReadTime(markdown: string): string {
+  const words = markdown
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\[postcard\]/gi, ' ')
+    .replace(/[#>*_`[\]()!-]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+  const mins = Math.max(1, Math.round(words / 200));
+  return `${mins} min read`;
+}
+
+function rowToRecord(row: StoryRow): StoryRecord {
+  const titleItalic = row.title_italic || undefined;
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    titleItalic,
+    fullTitle: titleItalic ? `${row.title} ${titleItalic}` : row.title,
+    topic: row.topic,
+    status: row.status,
+    publishedAt: row.published_at.slice(0, 10),
+    formattedDate: formatIsoDate(row.published_at),
+    readTime: row.read_time,
+    excerpt: row.excerpt,
+    bodyMarkdown: row.body_markdown,
+    coverImage: row.cover_image,
+    coverAlt: row.cover_alt,
+    featured: Boolean(row.featured),
+    featuredOrder: row.featured_order ?? undefined,
+    postcard: {
+      location: row.postcard_location,
+      stampLabel: row.postcard_stamp_label,
+      stampPalette: row.postcard_stamp_palette,
+      greeting: row.postcard_greeting,
+      note: row.postcard_note,
+      signature: row.postcard_signature,
+    },
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function toPublicSummary(record: StoryRecord): StorySummary {
+  return {
+    slug: record.slug,
+    title: record.title,
+    titleItalic: record.titleItalic,
+    fullTitle: record.fullTitle,
+    topic: record.topic,
+    publishedAt: record.publishedAt,
+    formattedDate: record.formattedDate,
+    readTime: record.readTime,
+    excerpt: record.excerpt,
+    coverImage: record.coverImage,
+    coverAlt: record.coverAlt,
+    featured: record.featured,
+    featuredOrder: record.featuredOrder,
+    postcard: record.postcard,
+  };
+}
+
+function ensureUniqueSlug(desired: string, excludeId?: string): string {
+  const db = getDb();
+  const base = slugify(desired);
+  let candidate = base;
+  let counter = 2;
+
+  while (true) {
+    const existing = excludeId
+      ? (db.prepare('SELECT id FROM stories WHERE slug = ? AND id != ?').get(candidate, excludeId) as
+          | { id: string }
+          | undefined)
+      : (db.prepare('SELECT id FROM stories WHERE slug = ?').get(candidate) as
+          | { id: string }
+          | undefined);
+
+    if (!existing) return candidate;
+    candidate = `${base}-${counter}`;
+    counter += 1;
+  }
+}
+
+export function listStories(options?: {
+  status?: StoryStatus | 'all';
+  topic?: Topic;
+  query?: string;
+}): StoryRecord[] {
+  const db = getDb();
+  const clauses: string[] = [];
+  const params: Array<string> = [];
+
+  if (options?.status && options.status !== 'all') {
+    clauses.push('status = ?');
+    params.push(options.status);
+  }
+
+  if (options?.topic) {
+    clauses.push('topic = ?');
+    params.push(options.topic);
+  }
+
+  if (options?.query && options.query.trim()) {
+    const q = `%${options.query.trim().toLowerCase()}%`;
+    clauses.push(
+      '(LOWER(title) LIKE ? OR LOWER(COALESCE(title_italic, \'\')) LIKE ? OR LOWER(excerpt) LIKE ? OR LOWER(postcard_location) LIKE ? OR LOWER(topic) LIKE ?)'
+    );
+    params.push(q, q, q, q, q);
+  }
+
+  const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+  const rows = db
+    .prepare(`SELECT * FROM stories ${where} ORDER BY published_at DESC, updated_at DESC`)
+    .all(...params) as unknown as StoryRow[];
+
+  return rows.map(rowToRecord);
+}
+
+export function listPublishedSummaries(): StorySummary[] {
+  return listStories({ status: 'published' }).map(toPublicSummary);
+}
+
+export function listFeaturedSummaries(): StorySummary[] {
+  return listStories({ status: 'published' })
+    .filter((s) => s.featured)
+    .sort((a, b) => (a.featuredOrder ?? 99) - (b.featuredOrder ?? 99))
+    .map(toPublicSummary);
+}
+
+export function getStoryById(id: string): StoryRecord | null {
+  const db = getDb();
+  const row = db.prepare('SELECT * FROM stories WHERE id = ?').get(id) as unknown as
+    | StoryRow
+    | undefined;
+  return row ? rowToRecord(row) : null;
+}
+
+export function getStoryBySlug(slug: string, options?: { includeDrafts?: boolean }): StoryRecord | null {
+  const db = getDb();
+  const row = options?.includeDrafts
+    ? (db.prepare('SELECT * FROM stories WHERE slug = ?').get(slug) as unknown as StoryRow | undefined)
+    : (db.prepare("SELECT * FROM stories WHERE slug = ? AND status = 'published'").get(slug) as unknown as
+        | StoryRow
+        | undefined);
+  return row ? rowToRecord(row) : null;
+}
+
+export function createStory(input: StoryInput): StoryRecord {
+  const db = getDb();
+  const id = crypto.randomUUID();
+  const slug = ensureUniqueSlug(input.slug || input.title);
+  const now = new Date().toISOString();
+  const readTime = input.readTime?.trim() || computeReadTime(input.bodyMarkdown);
+  const publishedAt = /^\d{4}-\d{2}-\d{2}/.test(input.publishedAt)
+    ? input.publishedAt.slice(0, 10)
+    : now.slice(0, 10);
+
+  db.prepare(`
+    INSERT INTO stories (
+      id, slug, title, title_italic, topic, status, published_at, read_time,
+      excerpt, body_markdown, cover_image, cover_alt, featured, featured_order,
+      postcard_location, postcard_stamp_label, postcard_stamp_palette,
+      postcard_greeting, postcard_note, postcard_signature, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    slug,
+    input.title.trim(),
+    input.titleItalic?.trim() || null,
+    input.topic,
+    input.status,
+    publishedAt,
+    readTime,
+    input.excerpt.trim(),
+    input.bodyMarkdown,
+    input.coverImage.trim(),
+    input.coverAlt.trim(),
+    input.featured ? 1 : 0,
+    input.featured && input.featuredOrder ? input.featuredOrder : null,
+    input.postcard.location.trim(),
+    input.postcard.stampLabel.trim().toUpperCase().slice(0, 14),
+    input.postcard.stampPalette,
+    input.postcard.greeting.trim(),
+    input.postcard.note.trim(),
+    input.postcard.signature.trim(),
+    now,
+    now
+  );
+
+  return getStoryById(id)!;
+}
+
+export function updateStory(id: string, input: StoryInput): StoryRecord | null {
+  const existing = getStoryById(id);
+  if (!existing) return null;
+
+  const db = getDb();
+  const slug = ensureUniqueSlug(input.slug || input.title, id);
+  const now = new Date().toISOString();
+  const readTime = input.readTime?.trim() || computeReadTime(input.bodyMarkdown);
+  const publishedAt = /^\d{4}-\d{2}-\d{2}/.test(input.publishedAt)
+    ? input.publishedAt.slice(0, 10)
+    : existing.publishedAt;
+
+  db.prepare(`
+    UPDATE stories SET
+      slug = ?,
+      title = ?,
+      title_italic = ?,
+      topic = ?,
+      status = ?,
+      published_at = ?,
+      read_time = ?,
+      excerpt = ?,
+      body_markdown = ?,
+      cover_image = ?,
+      cover_alt = ?,
+      featured = ?,
+      featured_order = ?,
+      postcard_location = ?,
+      postcard_stamp_label = ?,
+      postcard_stamp_palette = ?,
+      postcard_greeting = ?,
+      postcard_note = ?,
+      postcard_signature = ?,
+      updated_at = ?
+    WHERE id = ?
+  `).run(
+    slug,
+    input.title.trim(),
+    input.titleItalic?.trim() || null,
+    input.topic,
+    input.status,
+    publishedAt,
+    readTime,
+    input.excerpt.trim(),
+    input.bodyMarkdown,
+    input.coverImage.trim(),
+    input.coverAlt.trim(),
+    input.featured ? 1 : 0,
+    input.featured && input.featuredOrder ? input.featuredOrder : null,
+    input.postcard.location.trim(),
+    input.postcard.stampLabel.trim().toUpperCase().slice(0, 14),
+    input.postcard.stampPalette,
+    input.postcard.greeting.trim(),
+    input.postcard.note.trim(),
+    input.postcard.signature.trim(),
+    now,
+    id
+  );
+
+  return getStoryById(id);
+}
+
+export function deleteStory(id: string): boolean {
+  const db = getDb();
+  const result = db.prepare('DELETE FROM stories WHERE id = ?').run(id);
+  return Number(result.changes) > 0;
+}
+
+export function getStoryStats(): {
+  total: number;
+  published: number;
+  drafts: number;
+  featured: number;
+  uploads: number;
+} {
+  const db = getDb();
+  const s = db
+    .prepare(`
+      SELECT
+        COUNT(*) as total,
+        SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END) as published,
+        SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) as drafts,
+        SUM(CASE WHEN featured = 1 THEN 1 ELSE 0 END) as featured
+      FROM stories
+    `)
+    .get() as { total: number; published: number | null; drafts: number | null; featured: number | null };
+  const m = db.prepare('SELECT COUNT(*) as count FROM media').get() as { count: number };
+
+  return {
+    total: s.total || 0,
+    published: s.published || 0,
+    drafts: s.drafts || 0,
+    featured: s.featured || 0,
+    uploads: m.count || 0,
+  };
+}
