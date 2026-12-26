@@ -58,8 +58,8 @@ const isAdminSession = Boolean(Astro.locals.session);
 
     <Footer siteName={settings.siteName} copyright={settings.copyright} showStudioLink={isAdminSession} />
 
-    <PostcardHost client:idle />
-    <ReadingListDrawer client:idle stories={allStories} />
-    <SearchModal client:idle stories={allStories} />
+    <PostcardHost client:load />
+    <ReadingListDrawer client:load stories={allStories} />
+    <SearchModal client:load stories={allStories} />
   </body>
 </html>

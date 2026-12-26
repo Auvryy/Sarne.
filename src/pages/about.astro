@@ -70,7 +70,14 @@ const sampleStory = stories[0];
           <div>
             <p class="font-semibold text-[#18181B] mb-1">Correspondence</p>
             <p class="text-[#68686E] leading-relaxed">
-              {settings.authorEmail} · {stories.length} published {stories.length === 1 ? 'essay' : 'essays'}.
+              {settings.authorEmail.includes('@') ? (
+                <a href={`mailto:${settings.authorEmail}`} class="text-[#18181B] underline underline-offset-2 hover:opacity-65 transition-opacity">
+                  {settings.authorEmail}
+                </a>
+              ) : (
+                settings.authorEmail
+              )}
+              {' '}· {stories.length} published {stories.length === 1 ? 'essay' : 'essays'}.
             </p>
           </div>
         </div>

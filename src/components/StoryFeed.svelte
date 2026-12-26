@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { TOPICS, type Topic } from '../config/site';
+  import { TOPICS, topicToSlug, type Topic } from '../config/site';
   import type { StorySummary } from '../lib/stories';
   import BookmarkButton from './BookmarkButton.svelte';
 
@@ -96,7 +96,7 @@
           </a>
 
           <div class="mt-5 flex items-center justify-between gap-4">
-            <span class="text-[13px] font-semibold text-[#18181B]">{leadStory.topic}</span>
+            <a href={`/topics/${topicToSlug(leadStory.topic)}`} class="text-[13px] font-semibold text-[#18181B] hover:opacity-65 transition-opacity">{leadStory.topic}</a>
             <BookmarkButton slug={leadStory.slug} title={leadStory.fullTitle} size={19} />
           </div>
 
@@ -116,7 +116,7 @@
         {#each sideStories as story (story.slug)}
           <article class="group py-8 flex-1 flex flex-col justify-between">
             <div class="flex items-center justify-between gap-4 mb-4">
-              <span class="text-[13px] font-semibold text-[#18181B]">{story.topic}</span>
+              <a href={`/topics/${topicToSlug(story.topic)}`} class="text-[13px] font-semibold text-[#18181B] hover:opacity-65 transition-opacity">{story.topic}</a>
               <BookmarkButton slug={story.slug} title={story.fullTitle} size={18} />
             </div>
 
@@ -154,7 +154,7 @@
       <article class="group py-9 sm:py-11 border-b border-[#E7E5E4] grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] gap-7 lg:gap-12 items-center">
         <div class="order-2 lg:order-1">
           <div class="flex items-center justify-between gap-4">
-            <span class="text-[13px] font-semibold text-[#18181B]">{wideStory.topic}</span>
+            <a href={`/topics/${topicToSlug(wideStory.topic)}`} class="text-[13px] font-semibold text-[#18181B] hover:opacity-65 transition-opacity">{wideStory.topic}</a>
             <BookmarkButton slug={wideStory.slug} title={wideStory.fullTitle} size={19} />
           </div>
 
@@ -206,7 +206,7 @@
             </a>
 
             <div class="mt-5 flex items-center justify-between gap-4">
-              <span class="text-[13px] font-semibold text-[#18181B]">{story.topic}</span>
+              <a href={`/topics/${topicToSlug(story.topic)}`} class="text-[13px] font-semibold text-[#18181B] hover:opacity-65 transition-opacity">{story.topic}</a>
               <BookmarkButton slug={story.slug} title={story.fullTitle} size={19} />
             </div>
 
@@ -247,7 +247,7 @@
             </a>
 
             <div class="mt-5 flex items-center justify-between gap-4">
-              <span class="text-[13px] font-semibold text-[#18181B]">{story.topic}</span>
+              <a href={`/topics/${topicToSlug(story.topic)}`} class="text-[13px] font-semibold text-[#18181B] hover:opacity-65 transition-opacity">{story.topic}</a>
               <BookmarkButton slug={story.slug} title={story.fullTitle} size={19} />
             </div>
 

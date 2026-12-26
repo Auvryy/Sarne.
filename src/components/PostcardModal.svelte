@@ -61,6 +61,13 @@
   role="dialog"
   aria-modal="true"
   aria-label={`Sarne postcard from ${story.postcard.location}`}
+  tabindex="-1"
+  onclick={(e) => {
+    if (e.target === e.currentTarget) onclose();
+  }}
+  onkeydown={(e) => {
+    if (e.key === 'Escape') onclose();
+  }}
 >
   <!-- Top modal bar -->
   <div class="w-full max-w-[1160px] mx-auto flex items-center justify-between gap-4 shrink-0">
@@ -84,7 +91,13 @@
   </div>
 
   <!-- Center 3D Flippable Postcard -->
-  <div class="flex-1 flex items-center justify-center py-6 sm:py-8">
+  <div
+    class="flex-1 flex items-center justify-center py-6 sm:py-8"
+    role="presentation"
+    onclick={(e) => {
+      if (e.target === e.currentTarget) onclose();
+    }}
+  >
     <div class="w-full max-w-[820px] postcard-scene">
       <div class={`postcard-card ${flipped ? 'is-flipped' : ''}`}>
         <!-- Back (Message) Side -->

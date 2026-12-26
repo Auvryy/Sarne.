@@ -38,12 +38,36 @@
   });
 
   async function copyLink() {
+    const url = window.location.href;
+    let ok = false;
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+
+    if (!ok) {
+      try {
+        const input = document.createElement('input');
+        input.value = url;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        ok = document.execCommand('copy');
+        input.remove();
+      } catch {
+        ok = false;
+      }
+    }
+
+    if (ok) {
       copied = true;
       window.setTimeout(() => (copied = false), 2000);
-    } catch {
-      // Fallback ignored gracefully
     }
   }
 </script>
@@ -83,24 +107,34 @@
   </div>
 
   <!-- Copy link -->
-  <button
-    type="button"
-    onclick={copyLink}
-    aria-label={copied ? 'Link copied' : 'Copy story link'}
-    title={copied ? 'Link copied' : 'Copy link'}
-    class="w-11 h-11 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[#18181B] hover:border-[#18181B] transition-colors inline-flex items-center justify-center cursor-pointer shadow-[0_1px_2px_rgba(24,24,27,0.04)]"
-  >
+  <div class="relative">
+    <button
+      type="button"
+      onclick={copyLink}
+      aria-label={copied ? 'Link copied' : 'Copy story link'}
+      title={copied ? 'Link copied' : 'Copy link'}
+      class="w-11 h-11 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[#18181B] hover:border-[#18181B] transition-colors inline-flex items-center justify-center cursor-pointer shadow-[0_1px_2px_rgba(24,24,27,0.04)]"
+    >
+      {#if copied}
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      {:else}
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 4.93" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L13 19.07" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      {/if}
+    </button>
     {#if copied}
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-    {:else}
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
-        <path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 4.93" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L13 19.07" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
+      <span
+        role="status"
+        class="pointer-events-none absolute left-[calc(100%+10px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-[#18181B] text-[#FDFDFC] px-2.5 py-1 text-[11px] font-medium shadow-sm"
+      >
+        Copied
+      </span>
     {/if}
-  </button>
+  </div>
 
   <!-- Bookmark -->
   <BookmarkButton {slug} {title} variant="circle" size={17} />
@@ -116,12 +150,13 @@
     type="button"
     onclick={copyLink}
     aria-label={copied ? 'Link copied' : 'Copy story link'}
-    class="w-8 h-8 rounded-full text-[#18181B] hover:bg-[#F5F5F4] transition-colors inline-flex items-center justify-center cursor-pointer"
+    class="px-2 h-8 rounded-full text-[#18181B] hover:bg-[#F5F5F4] transition-colors inline-flex items-center justify-center gap-1 cursor-pointer"
   >
     {#if copied}
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
         <path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
+      <span class="text-[11px] font-medium">Copied</span>
     {:else}
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
         <path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 4.93" stroke-linecap="round" stroke-linejoin="round" />

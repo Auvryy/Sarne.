@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { topicToSlug } from '../config/site';
   import type { StorySummary } from '../lib/stories';
   import BrandMark from './BrandMark.svelte';
   import StampBadge from './StampBadge.svelte';
@@ -86,7 +87,12 @@
           </h1>
 
           <p class="mt-5 sm:mt-6 text-[14px] sm:text-[15px] text-[#FDFDFC]/92 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span class="font-semibold">{current.topic}</span>
+            <a
+              href={`/topics/${topicToSlug(current.topic)}`}
+              class="font-semibold hover:underline underline-offset-4"
+            >
+              {current.topic}
+            </a>
             <span aria-hidden="true" class="opacity-65">·</span>
             <span>{current.formattedDate}</span>
             <span aria-hidden="true" class="opacity-65">·</span>
@@ -117,12 +123,26 @@
           <div class="flex items-center gap-3 sm:gap-4 text-[#FDFDFC]">
             <div class="flex items-center gap-2.5 sm:gap-3 text-[13px] font-medium tabular-nums">
               <span>{pad(activeIndex + 1)}</span>
-              <span class="relative w-16 sm:w-24 h-[2px] bg-[#FDFDFC]/32 rounded-full overflow-hidden">
-                <span
-                  class="absolute inset-y-0 left-0 bg-[#FDFDFC] rounded-full transition-all duration-300 ease-out"
-                  style={`width: ${((activeIndex + 1) / count) * 100}%`}
-                ></span>
-              </span>
+              <div class="flex items-center gap-1" role="tablist" aria-label="Choose featured slide">
+                {#each stories as s, idx (s.slug)}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={idx === activeIndex}
+                    aria-label={`Show slide ${idx + 1}: ${s.fullTitle}`}
+                    onclick={() => (activeIndex = idx)}
+                    class="py-2 cursor-pointer group"
+                  >
+                    <span
+                      class={`block h-[2px] rounded-full transition-all duration-300 ${
+                        idx === activeIndex
+                          ? 'w-7 sm:w-9 bg-[#FDFDFC]'
+                          : 'w-4 sm:w-5 bg-[#FDFDFC]/35 group-hover:bg-[#FDFDFC]/65'
+                      }`}
+                    ></span>
+                  </button>
+                {/each}
+              </div>
               <span class="opacity-75">{pad(count)}</span>
             </div>
 
