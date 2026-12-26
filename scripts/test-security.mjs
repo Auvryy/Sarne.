@@ -307,6 +307,79 @@ async function run() {
     assert.equal(backdated.publishedAt, '2024-05-10T08:15', 'Exact date and time must persist');
     console.log('✓ 10. Backdating exact date and time verified');
 
+    // 11. GIF & MP4 magic-byte uploads, HTTP Range streaming, and safe Markdown video rendering
+    const TINY_GIF = Buffer.from(
+      '47494638396101000100800000000000ffffff21f90401000000002c00000000010001000002024401003b',
+      'hex'
+    );
+    const gifForm = new FormData();
+    gifForm.append('file', new Blob([TINY_GIF], { type: 'image/gif' }), 'anim.gif');
+    const gifRes = await fetch(`${BASE}/api/admin/upload`, {
+      method: 'POST',
+      headers: { Origin: BASE, Cookie: cookiePair, 'X-CSRF-Token': csrfToken },
+      body: gifForm,
+    });
+    assert.equal(gifRes.status, 201, 'Real GIF upload must return 201');
+    const gifMedia = (await gifRes.json()).media;
+    assert.equal(gifMedia.kind, 'gif', 'GIF must be tagged kind=gif');
+
+    const TINY_MP4 = Buffer.concat([
+      Buffer.from([0x00, 0x00, 0x00, 0x18]),
+      Buffer.from('ftypisom', 'ascii'),
+      Buffer.from([0x00, 0x00, 0x02, 0x00]),
+      Buffer.from('isomiso2mp41', 'ascii'),
+      Buffer.alloc(16, 0x00),
+    ]);
+    const mp4Form = new FormData();
+    mp4Form.append('file', new Blob([TINY_MP4], { type: 'video/mp4' }), 'demo.mp4');
+    const mp4Res = await fetch(`${BASE}/api/admin/upload`, {
+      method: 'POST',
+      headers: { Origin: BASE, Cookie: cookiePair, 'X-CSRF-Token': csrfToken },
+      body: mp4Form,
+    });
+    assert.equal(mp4Res.status, 201, 'Real MP4 upload must return 201');
+    const mp4Media = (await mp4Res.json()).media;
+    assert.equal(mp4Media.kind, 'video', 'MP4 must be tagged kind=video');
+
+    const rangeRes = await fetch(`${BASE}${mp4Media.url}`, {
+      headers: { Range: 'bytes=0-15' },
+    });
+    assert.equal(rangeRes.status, 206, 'MP4 Range request must return 206 Partial Content');
+    assert.equal(rangeRes.headers.get('accept-ranges'), 'bytes');
+    assert.ok((rangeRes.headers.get('content-range') || '').startsWith('bytes 0-15/'));
+    assert.equal(rangeRes.headers.get('x-content-type-options'), 'nosniff');
+
+    const fakeMp4Form = new FormData();
+    fakeMp4Form.append(
+      'file',
+      new Blob(['<script>alert(1)</script>'], { type: 'video/mp4' }),
+      'evil.mp4'
+    );
+    const badMp4 = await fetch(`${BASE}/api/admin/upload`, {
+      method: 'POST',
+      headers: { Origin: BASE, Cookie: cookiePair, 'X-CSRF-Token': csrfToken },
+      body: fakeMp4Form,
+    });
+    assert.equal(badMp4.status, 415, 'Fake MP4 containing script must be rejected with 415');
+
+    const videoPreviewRes = await fetch(`${BASE}/api/admin/preview`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: BASE,
+        Cookie: cookiePair,
+        'X-CSRF-Token': csrfToken,
+      },
+      body: JSON.stringify({
+        markdown: `![Clip](${mp4Media.url})\n\n<video src="${mp4Media.url}" onerror="alert(9)"></video>`,
+      }),
+    });
+    assert.equal(videoPreviewRes.status, 200, 'Video preview must succeed');
+    const videoPreviewHtml = (await videoPreviewRes.json()).html;
+    assert.ok(videoPreviewHtml.includes('<video') && videoPreviewHtml.includes('controls'), 'Video must render with controls');
+    assert.ok(!videoPreviewHtml.includes('onerror='), 'Video onerror must be stripped');
+    console.log('✓ 11. GIF/MP4 uploads, HTTP Range 206 streaming, and safe video rendering verified');
+
     // 8. Logout revokes session server-side
     const logoutRes = await fetch(`${BASE}/api/auth/logout`, {
       method: 'POST',
@@ -324,7 +397,7 @@ async function run() {
     assert.equal(afterLogout.status, 401, 'Revoked session cookie must return 401');
     console.log('✓ 8. Logout revokes session server-side');
 
-    console.log('\nAll 10 security, search, and backdating checks PASSED.');
+    console.log('\nAll 11 security, media, search, and backdating checks PASSED.');
   } finally {
     server.kill('SIGTERM');
     fs.rmSync(tmpDir, { recursive: true, force: true });
