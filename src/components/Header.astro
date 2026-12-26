@@ -6,9 +6,10 @@ import { SITE, type Topic } from '../config/site';
 interface Props {
   currentPath?: string;
   topicCounts: Record<Topic, number>;
+  siteName?: string;
 }
 
-const { currentPath = '/', topicCounts } = Astro.props;
+const { currentPath = '/', topicCounts, siteName = SITE.name } = Astro.props;
 ---
 
 <header class="sticky top-0 z-30 bg-[#FDFDFC]/92 backdrop-blur-md">
@@ -16,10 +17,10 @@ const { currentPath = '/', topicCounts } = Astro.props;
     <a
       href="/"
       class="inline-flex items-center gap-2.5 text-[#18181B] w-fit hover:opacity-75 transition-opacity"
-      aria-label="Sarne home"
+      aria-label={`${siteName} home`}
     >
       <BrandMark size={28} />
-      <span class="font-sans text-[22px] font-semibold tracking-[-0.035em]">{SITE.name}</span>
+      <span class="font-sans text-[22px] font-semibold tracking-[-0.035em]">{siteName}</span>
     </a>
 
     <HeaderControls client:load currentPath={currentPath} topicCounts={topicCounts} />

@@ -2,13 +2,14 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import HeroCarousel from '../components/HeroCarousel.svelte';
 import StoryFeed from '../components/StoryFeed.svelte';
-import { getAllStories, getFeaturedStories } from '../lib/stories';
+import { listFeaturedSummaries, listPublishedSummaries } from '../lib/server/storiesRepo';
 
-const allStories = await getAllStories();
-const featuredStories = await getFeaturedStories();
+const allStories = listPublishedSummaries();
+const featuredStories = listFeaturedSummaries();
+const heroStories = featuredStories.length > 0 ? featuredStories : allStories.slice(0, 1);
 ---
 
 <BaseLayout>
-  <HeroCarousel client:load stories={featuredStories} />
+  {heroStories.length > 0 && <HeroCarousel client:load stories={heroStories} />}
   <StoryFeed client:load stories={allStories} />
 </BaseLayout>

@@ -1,23 +1,16 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import BookmarkButton from '../../components/BookmarkButton.svelte';
-import { TOPIC_DESCRIPTIONS, TOPICS, topicToSlug, type Topic } from '../../config/site';
-import { getAllStories } from '../../lib/stories';
+import { slugToTopic, TOPIC_DESCRIPTIONS, TOPICS, topicToSlug } from '../../config/site';
+import { listPublishedSummaries } from '../../lib/server/storiesRepo';
 
-export function getStaticPaths() {
-  return TOPICS.map((topic) => ({
-    params: { topic: topicToSlug(topic) },
-    props: { topic },
-  }));
+const topicSlug = Astro.params.topic || '';
+const topic = slugToTopic(topicSlug);
+if (!topic) {
+  return new Response('Topic not found', { status: 404 });
 }
 
-interface Props {
-  topic: Topic;
-}
-
-const { topic } = Astro.props;
-const allStories = await getAllStories();
-const stories = allStories.filter((s) => s.topic === topic);
+const stories = listPublishedSummaries().filter((s) => s.topic === topic);
 ---
 
 <BaseLayout title={topic} description={TOPIC_DESCRIPTIONS[topic]}>
@@ -62,49 +55,55 @@ const stories = allStories.filter((s) => s.topic === topic);
       </div>
     </header>
 
-    <div class={`grid grid-cols-1 border-b border-[#E7E5E4] ${stories.length > 1 ? 'md:grid-cols-2' : ''}`}>
-      {stories.map((story, idx) => (
-        <article
-          class={`group py-10 border-b border-[#E7E5E4] last:border-b-0 ${
-            stories.length > 1
-              ? idx % 2 === 0
-                ? 'md:pr-8 md:border-r md:border-r-[#E7E5E4]'
-                : 'md:pl-8'
-              : 'max-w-[760px]'
-          } ${
-            stories.length > 1 && idx >= stories.length - (stories.length % 2 === 0 ? 2 : 1)
-              ? 'md:border-b-0'
-              : ''
-          }`}
-        >
-          <a href={`/stories/${story.slug}`} class="block rounded-xl overflow-hidden bg-[#F5F5F4] aspect-[16/10]">
-            <img
-              src={story.coverImage}
-              alt={story.coverAlt}
-              class="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
-            />
-          </a>
-
-          <div class="mt-5 flex items-center justify-between gap-4">
-            <span class="text-[13px] font-semibold text-[#18181B]">{story.topic}</span>
-            <BookmarkButton client:idle slug={story.slug} title={story.fullTitle} size={19} />
-          </div>
-
-          <h2 class="mt-2.5 font-serif text-[32px] sm:text-[38px] font-normal leading-[1.1] tracking-[-0.025em] text-[#18181B]">
-            <a href={`/stories/${story.slug}`} class="hover:opacity-72 transition-opacity">
-              {story.fullTitle}
+    {stories.length === 0 ? (
+      <div class="py-20 text-center border-b border-[#E7E5E4]">
+        <p class="font-serif text-[26px] text-[#18181B]">No published stories in {topic} yet</p>
+      </div>
+    ) : (
+      <div class={`grid grid-cols-1 border-b border-[#E7E5E4] ${stories.length > 1 ? 'md:grid-cols-2' : ''}`}>
+        {stories.map((story, idx) => (
+          <article
+            class={`group py-10 border-b border-[#E7E5E4] last:border-b-0 ${
+              stories.length > 1
+                ? idx % 2 === 0
+                  ? 'md:pr-8 md:border-r md:border-r-[#E7E5E4]'
+                  : 'md:pl-8'
+                : 'max-w-[760px]'
+            } ${
+              stories.length > 1 && idx >= stories.length - (stories.length % 2 === 0 ? 2 : 1)
+                ? 'md:border-b-0'
+                : ''
+            }`}
+          >
+            <a href={`/stories/${story.slug}`} class="block rounded-xl overflow-hidden bg-[#F5F5F4] aspect-[16/10]">
+              <img
+                src={story.coverImage}
+                alt={story.coverAlt}
+                class="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+              />
             </a>
-          </h2>
 
-          <p class="mt-3 text-[15px] leading-[1.65] text-[#52525B] max-w-[54ch]">
-            {story.excerpt}
-          </p>
+            <div class="mt-5 flex items-center justify-between gap-4">
+              <span class="text-[13px] font-semibold text-[#18181B]">{story.topic}</span>
+              <BookmarkButton client:idle slug={story.slug} title={story.fullTitle} size={19} />
+            </div>
 
-          <p class="mt-4 text-[14px] text-[#68686E]">
-            {story.formattedDate} · {story.readTime}
-          </p>
-        </article>
-      ))}
-    </div>
+            <h2 class="mt-2.5 font-serif text-[32px] sm:text-[38px] font-normal leading-[1.1] tracking-[-0.025em] text-[#18181B]">
+              <a href={`/stories/${story.slug}`} class="hover:opacity-72 transition-opacity">
+                {story.fullTitle}
+              </a>
+            </h2>
+
+            <p class="mt-3 text-[15px] leading-[1.65] text-[#52525B] max-w-[54ch]">
+              {story.excerpt}
+            </p>
+
+            <p class="mt-4 text-[14px] text-[#68686E]">
+              {story.formattedDate} · {story.readTime}
+            </p>
+          </article>
+        ))}
+      </div>
+    )}
   </section>
 </BaseLayout>

@@ -1,9 +1,9 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { TOPIC_DESCRIPTIONS, TOPICS, topicToSlug } from '../../config/site';
-import { getAllStories } from '../../lib/stories';
+import { listPublishedSummaries } from '../../lib/server/storiesRepo';
 
-const allStories = await getAllStories();
+const allStories = listPublishedSummaries();
 ---
 
 <BaseLayout title="Topics" description="Browse every topic published on Sarne.">

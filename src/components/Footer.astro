@@ -1,6 +1,14 @@
 ---
 import BrandMark from './BrandMark.astro';
 import { SITE } from '../config/site';
+
+interface Props {
+  siteName?: string;
+  copyright?: string;
+  showStudioLink?: boolean;
+}
+
+const { siteName = SITE.name, copyright = SITE.copyright, showStudioLink = false } = Astro.props;
 ---
 
 <footer class="border-t border-[#E7E5E4] mt-20 sm:mt-24">
@@ -8,15 +16,23 @@ import { SITE } from '../config/site';
     <a
       href="/"
       class="inline-flex items-center gap-2.5 text-[#18181B] w-fit justify-self-center sm:justify-self-start hover:opacity-75 transition-opacity"
-      aria-label="Sarne home"
+      aria-label={`${siteName} home`}
     >
       <BrandMark size={24} />
-      <span class="font-sans text-[19px] font-semibold tracking-[-0.03em]">{SITE.name}</span>
+      <span class="font-sans text-[19px] font-semibold tracking-[-0.03em]">{siteName}</span>
     </a>
 
-    <p class="text-[13px] text-[#68686E] justify-self-center order-last sm:order-none">
-      {SITE.copyright}
-    </p>
+    <div class="flex items-center gap-3 text-[13px] text-[#68686E] justify-self-center order-last sm:order-none">
+      <span>{copyright}</span>
+      {showStudioLink && (
+        <>
+          <span aria-hidden="true">·</span>
+          <a href="/admin" class="text-[#18181B] font-medium hover:opacity-65 transition-opacity">
+            Studio
+          </a>
+        </>
+      )}
+    </div>
 
     <button
       type="button"

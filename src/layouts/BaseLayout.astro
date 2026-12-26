@@ -5,8 +5,9 @@ import Footer from '../components/Footer.astro';
 import PostcardHost from '../components/PostcardHost.svelte';
 import ReadingListDrawer from '../components/ReadingListDrawer.svelte';
 import SearchModal from '../components/SearchModal.svelte';
-import { SITE } from '../config/site';
-import { getAllStories, getTopicCounts } from '../lib/stories';
+import { getTopicCounts } from '../lib/stories';
+import { listPublishedSummaries } from '../lib/server/storiesRepo';
+import { getSiteSettings } from '../lib/server/settingsRepo';
 
 interface Props {
   title?: string;
@@ -14,16 +15,20 @@ interface Props {
   ogImage?: string;
 }
 
-const {
-  title = SITE.name,
-  description = SITE.description,
-  ogImage = '/images/placeholder-travel.svg',
-} = Astro.props;
-
-const fullTitle = title === SITE.name ? `${SITE.name} — Personal Editorial Journal` : `${title} · ${SITE.name}`;
-const allStories = await getAllStories();
+const settings = getSiteSettings();
+const allStories = listPublishedSummaries();
 const topicCounts = getTopicCounts(allStories);
 const currentPath = Astro.url.pathname;
+
+const {
+  title = settings.siteName,
+  description = settings.description,
+  ogImage = allStories[0]?.coverImage || '/images/placeholder-travel.svg',
+} = Astro.props;
+
+const fullTitle =
+  title === settings.siteName ? `${settings.siteName} — Personal Editorial Journal` : `${title} · ${settings.siteName}`;
+const isAdminSession = Boolean(Astro.locals.session);
 ---
 
 <!doctype html>
@@ -45,13 +50,13 @@ const currentPath = Astro.url.pathname;
     />
   </head>
   <body class="min-h-[100dvh] grid grid-rows-[auto_1fr_auto] bg-[#FDFDFC] text-[#18181B] antialiased overflow-x-hidden">
-    <Header currentPath={currentPath} topicCounts={topicCounts} />
+    <Header currentPath={currentPath} topicCounts={topicCounts} siteName={settings.siteName} />
 
     <main class="min-w-0">
       <slot />
     </main>
 
-    <Footer />
+    <Footer siteName={settings.siteName} copyright={settings.copyright} showStudioLink={isAdminSession} />
 
     <PostcardHost client:idle />
     <ReadingListDrawer client:idle stories={allStories} />

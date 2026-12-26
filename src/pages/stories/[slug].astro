@@ -1,27 +1,32 @@
 ---
-import { render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import StampBadge from '../../components/StampBadge.svelte';
 import ArticleRail from '../../components/ArticleRail.svelte';
 import BookmarkButton from '../../components/BookmarkButton.svelte';
-import { SITE, topicToSlug } from '../../config/site';
-import { getAllStoryEntries, normalizeSlug, toStorySummary } from '../../lib/stories';
+import { topicToSlug } from '../../config/site';
+import { renderSafeMarkdown } from '../../lib/server/markdown';
+import { getSiteSettings } from '../../lib/server/settingsRepo';
+import {
+  getStoryBySlug,
+  listPublishedSummaries,
+  toPublicSummary,
+} from '../../lib/server/storiesRepo';
 
-export async function getStaticPaths() {
-  const entries = await getAllStoryEntries();
-  return entries.map((entry) => ({
-    params: { slug: normalizeSlug(entry.id) },
-    props: { entry },
-  }));
+const slug = Astro.params.slug || '';
+const isAdmin = Boolean(Astro.locals.session);
+const allowDraftPreview = isAdmin && Astro.url.searchParams.get('preview') === '1';
+
+const record = getStoryBySlug(slug, { includeDrafts: allowDraftPreview });
+if (!record) {
+  return new Response('Story not found', { status: 404 });
 }
 
-const { entry } = Astro.props;
-const { Content } = await render(entry);
-const story = toStorySummary(entry);
+const story = toPublicSummary(record);
+const settings = getSiteSettings();
+const safeHtml = renderSafeMarkdown(record.bodyMarkdown, record.postcard.location);
+const isDraft = record.status === 'draft';
 
-const allEntries = await getAllStoryEntries();
-const related = allEntries
-  .map(toStorySummary)
+const related = listPublishedSummaries()
   .filter((s) => s.slug !== story.slug)
   .slice(0, 3);
 ---
@@ -29,9 +34,25 @@ const related = allEntries
 <BaseLayout title={story.fullTitle} description={story.excerpt} ogImage={story.coverImage}>
   <ArticleRail client:load slug={story.slug} title={story.fullTitle} />
 
+  {isDraft && (
+    <div class="bg-[#FCF8F0] border-t border-b border-[#E7E5E4]">
+      <div class="max-w-[1160px] mx-auto px-5 sm:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[13px]">
+        <span class="font-medium text-[#1E2E42]">
+          Draft preview — only visible while signed into your studio.
+        </span>
+        <a
+          href={`/admin/editor/${record.id}`}
+          class="font-medium text-[#18181B] underline underline-offset-2 hover:opacity-70"
+        >
+          Edit draft →
+        </a>
+      </div>
+    </div>
+  )}
+
   <!-- Sub-bar back link -->
   <div class="border-t border-[#E7E5E4]">
-    <div class="max-w-[1160px] mx-auto px-5 sm:px-8 pt-6 pb-2">
+    <div class="max-w-[1160px] mx-auto px-5 sm:px-8 pt-6 pb-2 flex items-center justify-between gap-4">
       <a
         href="/"
         class="inline-flex items-center gap-2 text-[14px] text-[#18181B] hover:opacity-65 transition-opacity"
@@ -47,6 +68,15 @@ const related = allEntries
         </svg>
         <span>All stories</span>
       </a>
+
+      {isAdmin && (
+        <a
+          href={`/admin/editor/${record.id}`}
+          class="text-[13px] font-medium text-[#68686E] hover:text-[#18181B] transition-colors"
+        >
+          Edit in Studio
+        </a>
+      )}
     </div>
   </div>
 
@@ -66,11 +96,11 @@ const related = allEntries
 
       <div class="mt-6 flex flex-wrap items-center justify-center gap-2.5 text-[14px] text-[#68686E]">
         <img
-          src={SITE.author.avatar}
-          alt={SITE.author.name}
+          src={settings.authorAvatar}
+          alt={settings.authorName}
           class="w-7 h-7 rounded-full object-cover bg-[#E7E5E4]"
         />
-        <span class="font-medium text-[#18181B]">{SITE.author.name}</span>
+        <span class="font-medium text-[#18181B]">{settings.authorName}</span>
         <span aria-hidden="true">·</span>
         <span>{story.formattedDate}</span>
         <span aria-hidden="true">·</span>
@@ -90,25 +120,24 @@ const related = allEntries
       </div>
     </div>
 
-    <!-- Article Body -->
+    <!-- Article Body (sanitized HTML rendered from Markdown) -->
     <div
       id="story-body"
       class="max-w-[660px] mx-auto px-5 sm:px-6 mt-12 sm:mt-14 editorial-prose"
-    >
-      <Content />
-    </div>
+      set:html={safeHtml}
+    />
 
     <!-- Single-Author Bio Footer Card -->
     <div class="max-w-[660px] mx-auto px-5 sm:px-6 mt-16">
       <div class="border-t border-b border-[#E7E5E4] py-8 flex items-start gap-5">
         <img
-          src={SITE.author.avatar}
-          alt={SITE.author.name}
+          src={settings.authorAvatar}
+          alt={settings.authorName}
           class="w-16 h-16 rounded-full object-cover shrink-0 bg-[#E7E5E4]"
         />
         <div class="min-w-0">
           <div class="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 class="font-sans text-[16px] font-semibold text-[#18181B]">{SITE.author.name}</h2>
+            <h2 class="font-sans text-[16px] font-semibold text-[#18181B]">{settings.authorName}</h2>
             <a
               href="/about"
               class="text-[13px] font-medium text-[#68686E] hover:text-[#18181B] transition-colors"
@@ -117,7 +146,7 @@ const related = allEntries
             </a>
           </div>
           <p class="mt-1.5 text-[15px] leading-[1.6] text-[#52525B]">
-            {SITE.author.bio}
+            {settings.authorBio}
           </p>
         </div>
       </div>
@@ -168,6 +197,23 @@ const related = allEntries
       </div>
     </section>
   )}
+
+  <script id="sarne-story-payload" type="application/json" set:html={JSON.stringify(story)}></script>
+  <script>
+    const payloadEl = document.getElementById('sarne-story-payload');
+    if (payloadEl?.textContent) {
+      try {
+        const storyPayload = JSON.parse(payloadEl.textContent);
+        document.querySelectorAll('[data-open-postcard]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            window.dispatchEvent(new CustomEvent('sarne:open-postcard', { detail: storyPayload }));
+          });
+        });
+      } catch {
+        // Ignore malformed payload
+      }
+    }
+  </script>
 </BaseLayout>
 
 <style>
