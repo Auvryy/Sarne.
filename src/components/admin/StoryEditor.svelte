@@ -61,9 +61,30 @@
   let slugManuallyEdited = $state(Boolean(initialStory?.slug));
   let topic = $state<Topic>(initialStory?.topic || 'Design');
   let status = $state<'draft' | 'published'>(initialStory?.status || 'draft');
-  let publishedAt = $state(
-    initialStory?.publishedAt || new Date().toISOString().slice(0, 10)
-  );
+  function splitPublishedAt(value?: string): { date: string; time: string } {
+    const raw = (value || '').trim();
+    const match = raw.match(/^(\d{4}-\d{2}-\d{2})[T\s](\d{2}:\d{2})/);
+    if (match) return { date: match[1], time: match[2] };
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return { date: raw, time: '09:00' };
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return {
+      date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+      time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
+    };
+  }
+
+  const initialDateTime = splitPublishedAt(initialStory?.publishedAt);
+  let publishDate = $state(initialDateTime.date);
+  let publishTime = $state(initialDateTime.time);
+  const publishedAt = $derived(`${publishDate}T${publishTime || '09:00'}`);
+
+  function setPublishedToNow() {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    publishDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    publishTime = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  }
   let excerpt = $state(initialStory?.excerpt || '');
   let bodyMarkdown = $state(
     initialStory?.bodyMarkdown ||
@@ -312,7 +333,8 @@
       fullTitle: titleItalic ? `${title || 'Untitled Story'} ${titleItalic}` : title || 'Untitled Story',
       topic,
       publishedAt,
-      formattedDate: publishedAt,
+      formattedDate: publishDate,
+      formattedDateTime: `${publishDate} · ${publishTime}`,
       readTime,
       excerpt,
       coverImage,
@@ -662,7 +684,7 @@
                 <span class="block italic">{titleItalic}</span>
               {/if}
             </h1>
-            <p class="mt-4 text-[14px] text-[#68686E]">{publishedAt} · {readTime}</p>
+            <p class="mt-4 text-[14px] text-[#68686E]">{publishDate} · {publishTime} · {readTime}</p>
           </div>
 
           <div class="mt-8 rounded-xl overflow-hidden bg-[#F5F5F4] aspect-[16/10] max-w-[780px] mx-auto">
@@ -704,29 +726,50 @@
           />
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="meta-topic" class="block text-[12px] font-medium text-[#18181B] mb-1">Topic</label>
-            <select
-              id="meta-topic"
-              bind:value={topic}
-              onchange={handleTopicChange}
-              class="w-full h-9 px-2.5 rounded-lg border border-[#E7E5E4] bg-[#FDFDFC] text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
+        <div>
+          <label for="meta-topic" class="block text-[12px] font-medium text-[#18181B] mb-1">Topic</label>
+          <select
+            id="meta-topic"
+            bind:value={topic}
+            onchange={handleTopicChange}
+            class="w-full h-9 px-2.5 rounded-lg border border-[#E7E5E4] bg-[#FDFDFC] text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
+          >
+            {#each TOPICS as t}
+              <option value={t}>{t}</option>
+            {/each}
+          </select>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[12px] font-medium text-[#18181B]">Publish date &amp; time</span>
+            <button
+              type="button"
+              onclick={setPublishedToNow}
+              class="text-[11px] font-medium text-[#68686E] hover:text-[#18181B] transition-colors cursor-pointer"
             >
-              {#each TOPICS as t}
-                <option value={t}>{t}</option>
-              {/each}
-            </select>
+              Set to now
+            </button>
           </div>
-          <div>
-            <label for="meta-date" class="block text-[12px] font-medium text-[#18181B] mb-1">Date</label>
+          <div class="grid grid-cols-[1.25fr_1fr] gap-2.5">
             <input
               id="meta-date"
               type="date"
-              bind:value={publishedAt}
+              aria-label="Publish date"
+              bind:value={publishDate}
+              class="w-full h-9 px-2.5 rounded-lg border border-[#E7E5E4] bg-[#FDFDFC] text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
+            />
+            <input
+              id="meta-time"
+              type="time"
+              aria-label="Publish time"
+              bind:value={publishTime}
               class="w-full h-9 px-2.5 rounded-lg border border-[#E7E5E4] bg-[#FDFDFC] text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
             />
           </div>
+          <p class="text-[11px] text-[#68686E]">
+            You can backdate posts to any past date and time.
+          </p>
         </div>
 
         <div class="pt-2 border-t border-[#E7E5E4] flex items-center justify-between gap-3">

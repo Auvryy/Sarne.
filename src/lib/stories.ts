@@ -29,6 +29,7 @@ export interface StorySummary {
   topic: Topic;
   publishedAt: string;
   formattedDate: string;
+  formattedDateTime: string;
   readTime: string;
   excerpt: string;
   coverImage: string;
@@ -49,6 +50,21 @@ export function formatEditorialDate(date: Date): string {
     year: 'numeric',
     timeZone: 'UTC',
   }).format(date);
+}
+
+export function formatEditorialDateTime(date: Date): string {
+  const day = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+  const time = new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  }).format(date);
+  return `${day} · ${time}`;
 }
 
 export function toStorySummary(entry: CollectionEntry<'stories'>): StorySummary {
@@ -75,6 +91,7 @@ export function toStorySummary(entry: CollectionEntry<'stories'>): StorySummary 
     topic,
     publishedAt: publishedAt.toISOString(),
     formattedDate: formatEditorialDate(publishedAt),
+    formattedDateTime: formatEditorialDateTime(publishedAt),
     readTime,
     excerpt,
     coverImage,

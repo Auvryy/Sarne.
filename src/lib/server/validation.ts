@@ -33,7 +33,7 @@ export const storyInputSchema = z.object({
   publishedAt: z
     .string()
     .trim()
-    .regex(/^\d{4}-\d{2}-\d{2}/, 'Use YYYY-MM-DD date format'),
+    .regex(/^\d{4}-\d{2}-\d{2}([T\s]\d{2}:\d{2})?/, 'Use YYYY-MM-DD or YYYY-MM-DDTHH:mm format'),
   readTime: z.string().trim().max(32).optional(),
   excerpt: z.string().trim().max(500).default(''),
   bodyMarkdown: z.string().max(120_000).default(''),

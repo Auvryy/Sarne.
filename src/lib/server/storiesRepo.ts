@@ -62,9 +62,22 @@ interface StoryRow {
   updated_at: string;
 }
 
+export function normalizePublishedAt(input: string, fallback?: string): string {
+  const trimmed = (input || '').trim();
+  const fullMatch = trimmed.match(/^(\d{4}-\d{2}-\d{2})[T\s](\d{2}:\d{2})/);
+  if (fullMatch) return `${fullMatch[1]}T${fullMatch[2]}`;
+  const dateOnlyMatch = trimmed.match(/^(\d{4}-\d{2}-\d{2})$/);
+  if (dateOnlyMatch) return `${dateOnlyMatch[1]}T09:00`;
+  if (fallback) return normalizePublishedAt(fallback);
+  return new Date().toISOString().slice(0, 16);
+}
+
 export function formatIsoDate(dateStr: string): string {
-  const safe = /^\d{4}-\d{2}-\d{2}/.test(dateStr) ? `${dateStr.slice(0, 10)}T00:00:00.000Z` : dateStr;
-  const date = new Date(safe);
+  const normalized = normalizePublishedAt(dateStr);
+  const [datePart, timePart] = normalized.split('T');
+  const [y, m, d] = datePart.split('-').map(Number);
+  const [hh, mm] = (timePart || '09:00').split(':').map(Number);
+  const date = new Date(Date.UTC(y, (m || 1) - 1, d || 1, hh || 0, mm || 0));
   if (Number.isNaN(date.getTime())) return dateStr;
   return new Intl.DateTimeFormat('en-US', {
     month: 'short',
@@ -72,6 +85,27 @@ export function formatIsoDate(dateStr: string): string {
     year: 'numeric',
     timeZone: 'UTC',
   }).format(date);
+}
+
+export function formatIsoDateTime(dateStr: string): string {
+  const normalized = normalizePublishedAt(dateStr);
+  const [datePart, timePart] = normalized.split('T');
+  const [y, m, d] = datePart.split('-').map(Number);
+  const [hh, mm] = (timePart || '09:00').split(':').map(Number);
+  const date = new Date(Date.UTC(y, (m || 1) - 1, d || 1, hh || 0, mm || 0));
+  if (Number.isNaN(date.getTime())) return dateStr;
+  const day = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+  const time = new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  }).format(date);
+  return `${day} · ${time}`;
 }
 
 export function slugify(input: string): string {
@@ -100,6 +134,7 @@ export function computeReadTime(markdown: string): string {
 
 function rowToRecord(row: StoryRow): StoryRecord {
   const titleItalic = row.title_italic || undefined;
+  const publishedAt = normalizePublishedAt(row.published_at);
   return {
     id: row.id,
     slug: row.slug,
@@ -108,8 +143,9 @@ function rowToRecord(row: StoryRow): StoryRecord {
     fullTitle: titleItalic ? `${row.title} ${titleItalic}` : row.title,
     topic: row.topic,
     status: row.status,
-    publishedAt: row.published_at.slice(0, 10),
-    formattedDate: formatIsoDate(row.published_at),
+    publishedAt,
+    formattedDate: formatIsoDate(publishedAt),
+    formattedDateTime: formatIsoDateTime(publishedAt),
     readTime: row.read_time,
     excerpt: row.excerpt,
     bodyMarkdown: row.body_markdown,
@@ -139,6 +175,7 @@ export function toPublicSummary(record: StoryRecord): StorySummary {
     topic: record.topic,
     publishedAt: record.publishedAt,
     formattedDate: record.formattedDate,
+    formattedDateTime: record.formattedDateTime,
     readTime: record.readTime,
     excerpt: record.excerpt,
     coverImage: record.coverImage,
@@ -240,9 +277,7 @@ export function createStory(input: StoryInput): StoryRecord {
   const slug = ensureUniqueSlug(input.slug || input.title);
   const now = new Date().toISOString();
   const readTime = input.readTime?.trim() || computeReadTime(input.bodyMarkdown);
-  const publishedAt = /^\d{4}-\d{2}-\d{2}/.test(input.publishedAt)
-    ? input.publishedAt.slice(0, 10)
-    : now.slice(0, 10);
+  const publishedAt = normalizePublishedAt(input.publishedAt, now);
 
   db.prepare(`
     INSERT INTO stories (
@@ -287,9 +322,7 @@ export function updateStory(id: string, input: StoryInput): StoryRecord | null {
   const slug = ensureUniqueSlug(input.slug || input.title, id);
   const now = new Date().toISOString();
   const readTime = input.readTime?.trim() || computeReadTime(input.bodyMarkdown);
-  const publishedAt = /^\d{4}-\d{2}-\d{2}/.test(input.publishedAt)
-    ? input.publishedAt.slice(0, 10)
-    : existing.publishedAt;
+  const publishedAt = normalizePublishedAt(input.publishedAt, existing.publishedAt);
 
   db.prepare(`
     UPDATE stories SET

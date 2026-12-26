@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getDb } from '../../lib/server/db';
-import { formatIsoDate } from '../../lib/server/storiesRepo';
+import { formatIsoDate, formatIsoDateTime, normalizePublishedAt } from '../../lib/server/storiesRepo';
 import type { Topic } from '../../config/site';
 import type { StampPalette } from '../../lib/stories';
 
@@ -112,8 +112,9 @@ export const GET: APIRoute = async ({ url }) => {
       titleItalic,
       fullTitle,
       topic: row.topic,
-      publishedAt: row.published_at.slice(0, 10),
+      publishedAt: normalizePublishedAt(row.published_at),
       formattedDate: formatIsoDate(row.published_at),
+      formattedDateTime: formatIsoDateTime(row.published_at),
       readTime: row.read_time,
       excerpt: row.excerpt,
       coverImage: row.cover_image,

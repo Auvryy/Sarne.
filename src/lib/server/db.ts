@@ -96,7 +96,11 @@ function seedStoriesIfEmpty(db: DatabaseSync): void {
     const raw = fs.readFileSync(path.join(storiesDir, file), 'utf8');
     const { data, body } = parseSimpleYamlFrontmatter(raw);
     const postcard = (data.postcard as Record<string, unknown> | undefined) ?? {};
-    const publishedDate = String(data.publishedAt || now.slice(0, 10)).slice(0, 10);
+    const rawDate = String(data.publishedAt || now.slice(0, 16)).trim();
+    const fullMatch = rawDate.match(/^(\d{4}-\d{2}-\d{2})[T\s](\d{2}:\d{2})/);
+    const publishedDate = fullMatch
+      ? `${fullMatch[1]}T${fullMatch[2]}`
+      : `${rawDate.slice(0, 10)}T09:00`;
 
     insert.run(
       slug,

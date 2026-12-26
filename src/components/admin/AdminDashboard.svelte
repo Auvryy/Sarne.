@@ -276,7 +276,7 @@
               </a>
 
               <p class="text-[12px] text-[#68686E] mt-1">
-                {story.formattedDate} · {story.readTime} · {story.postcard.location}
+                {story.formattedDateTime} · {story.readTime} · {story.postcard.location}
               </p>
             </div>
           </div>
