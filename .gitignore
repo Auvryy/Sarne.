@@ -1,0 +1,19 @@
+# Build output
+dist/
+.astro/
+
+# Dependencies
+node_modules/
+
+# Environment & local files
+.env*
+.DS_Store
+*.local
+*.tsbuildinfo
+
+# Local QA artifacts
+qa-artifacts/
+
+# Local planning docs and agent instructions (never push to GitHub)
+docs/
+AGENTS.md
