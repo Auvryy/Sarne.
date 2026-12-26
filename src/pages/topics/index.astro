@@ -1,0 +1,71 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { TOPIC_DESCRIPTIONS, TOPICS, topicToSlug } from '../../config/site';
+import { getAllStories } from '../../lib/stories';
+
+const allStories = await getAllStories();
+---
+
+<BaseLayout title="Topics" description="Browse every topic published on Sarne.">
+  <section class="max-w-[1160px] mx-auto px-5 sm:px-8 pt-10 sm:pt-14">
+    <header class="pb-10 border-b border-[#E7E5E4]">
+      <p class="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#68686E]">Archive</p>
+      <h1 class="mt-3 font-serif text-[42px] sm:text-[56px] font-normal leading-[1.04] tracking-[-0.03em] text-[#18181B]">
+        Topics
+      </h1>
+      <p class="mt-4 text-[16px] leading-[1.65] text-[#52525B] max-w-[56ch]">
+        Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+      </p>
+    </header>
+
+    <div class="divide-y divide-[#E7E5E4]">
+      {TOPICS.map((topic) => {
+        const items = allStories.filter((s) => s.topic === topic);
+        const preview = items[0];
+        return (
+          <a
+            href={`/topics/${topicToSlug(topic)}`}
+            class="group py-9 grid grid-cols-1 md:grid-cols-[1fr_240px] gap-6 items-center hover:opacity-90 transition-opacity"
+          >
+            <div>
+              <div class="flex items-baseline gap-3">
+                <h2 class="font-serif text-[32px] sm:text-[38px] font-normal tracking-[-0.025em] text-[#18181B]">
+                  {topic}
+                </h2>
+                <span class="text-[13px] text-[#68686E] tabular-nums">
+                  {items.length} {items.length === 1 ? 'story' : 'stories'}
+                </span>
+              </div>
+              <p class="mt-2 text-[15px] leading-[1.62] text-[#52525B] max-w-[58ch]">
+                {TOPIC_DESCRIPTIONS[topic]}
+              </p>
+              <span class="mt-4 inline-flex items-center gap-1.5 text-[14px] font-medium text-[#18181B]">
+                Explore {topic}
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path
+                    d="M3.5 8H12.5M12.5 8L8.5 4M12.5 8L8.5 12"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </span>
+            </div>
+
+            {preview && (
+              <div class="rounded-xl overflow-hidden bg-[#F5F5F4] aspect-[16/10]">
+                <img
+                  src={preview.coverImage}
+                  alt={preview.coverAlt}
+                  class="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                  loading="lazy"
+                />
+              </div>
+            )}
+          </a>
+        );
+      })}
+    </div>
+  </section>
+</BaseLayout>
