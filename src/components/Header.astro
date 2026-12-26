@@ -1,0 +1,27 @@
+---
+import BrandMark from './BrandMark.astro';
+import HeaderControls from './HeaderControls.svelte';
+import { SITE, type Topic } from '../config/site';
+
+interface Props {
+  currentPath?: string;
+  topicCounts: Record<Topic, number>;
+}
+
+const { currentPath = '/', topicCounts } = Astro.props;
+---
+
+<header class="sticky top-0 z-30 bg-[#FDFDFC]/92 backdrop-blur-md">
+  <div class="max-w-[1160px] mx-auto px-5 sm:px-8 h-[76px] sm:h-[84px] grid grid-cols-[auto_1fr] md:grid-cols-[1fr_auto_1fr] items-center gap-4">
+    <a
+      href="/"
+      class="inline-flex items-center gap-2.5 text-[#18181B] w-fit hover:opacity-75 transition-opacity"
+      aria-label="Sarne home"
+    >
+      <BrandMark size={28} />
+      <span class="font-sans text-[22px] font-semibold tracking-[-0.035em]">{SITE.name}</span>
+    </a>
+
+    <HeaderControls client:load currentPath={currentPath} topicCounts={topicCounts} />
+  </div>
+</header>

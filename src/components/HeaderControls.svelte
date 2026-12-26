@@ -1,0 +1,257 @@
+<script lang="ts">
+  import { TOPICS, topicToSlug, type Topic } from '../config/site';
+  import {
+    openReadingList,
+    openSearch,
+    READING_LIST_EVENT,
+    readSavedSlugs,
+  } from '../lib/readingList.svelte';
+
+  interface Props {
+    currentPath?: string;
+    topicCounts: Record<Topic, number>;
+  }
+
+  let { currentPath = '/', topicCounts }: Props = $props();
+
+  let savedCount = $state(0);
+  let topicsOpen = $state(false);
+  let mobileMenuOpen = $state(false);
+  let dropdownEl = $state<HTMLDivElement | null>(null);
+
+  const isHome = $derived(currentPath === '/' || currentPath === '');
+  const isTopics = $derived(currentPath.startsWith('/topics'));
+  const isAbout = $derived(currentPath.startsWith('/about'));
+
+  $effect(() => {
+    savedCount = readSavedSlugs().length;
+
+    const sync = (event: Event) => {
+      const detail = (event as CustomEvent<string[]>).detail;
+      savedCount = Array.isArray(detail) ? detail.length : readSavedSlugs().length;
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        openSearch();
+      } else if (event.key === 'Escape') {
+        topicsOpen = false;
+        mobileMenuOpen = false;
+      }
+    };
+
+    const onDocClick = (event: MouseEvent) => {
+      if (topicsOpen && dropdownEl && !dropdownEl.contains(event.target as Node)) {
+        topicsOpen = false;
+      }
+    };
+
+    window.addEventListener(READING_LIST_EVENT, sync);
+    window.addEventListener('storage', sync);
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('click', onDocClick);
+
+    return () => {
+      window.removeEventListener(READING_LIST_EVENT, sync);
+      window.removeEventListener('storage', sync);
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('click', onDocClick);
+    };
+  });
+</script>
+
+<!-- Center desktop navigation (positioned cleanly on grid) -->
+<nav
+  aria-label="Primary"
+  class="hidden md:flex items-center gap-7 justify-self-center text-[15px] text-[#18181B]"
+>
+  <a
+    href="/"
+    class={`relative py-1 transition-opacity hover:opacity-70 ${
+      isHome ? 'font-medium after:absolute after:left-0 after:right-0 after:-bottom-0.5 after:h-[1.5px] after:bg-[#18181B]' : 'font-normal text-[#3F3F46]'
+    }`}
+  >
+    Home
+  </a>
+
+  <div class="relative" bind:this={dropdownEl}>
+    <button
+      type="button"
+      onclick={() => (topicsOpen = !topicsOpen)}
+      aria-expanded={topicsOpen}
+      aria-haspopup="menu"
+      class={`inline-flex items-center gap-1 py-1 cursor-pointer transition-opacity hover:opacity-70 relative ${
+        isTopics ? 'font-medium after:absolute after:left-0 after:right-0 after:-bottom-0.5 after:h-[1.5px] after:bg-[#18181B]' : 'font-normal text-[#3F3F46]'
+      }`}
+    >
+      <span>Topics</span>
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 16 16"
+        fill="none"
+        class={`transition-transform duration-150 ${topicsOpen ? 'rotate-180' : ''}`}
+        aria-hidden="true"
+      >
+        <path
+          d="M4 6l4 4 4-4"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </button>
+
+    {#if topicsOpen}
+      <div
+        role="menu"
+        class="absolute left-1/2 -translate-x-1/2 top-[calc(100%+12px)] w-56 rounded-2xl bg-[#FFFFFF] border border-[#E7E5E4] shadow-[0_12px_32px_rgba(24,24,27,0.08)] p-2 z-40"
+      >
+        <a
+          href="/topics"
+          role="menuitem"
+          class="flex items-center justify-between px-3.5 py-2 rounded-xl text-[14px] font-medium text-[#18181B] hover:bg-[#F5F5F4] transition-colors"
+        >
+          <span>All topics</span>
+          <span class="text-[12px] text-[#68686E]">
+            {Object.values(topicCounts).reduce((a, b) => a + b, 0)}
+          </span>
+        </a>
+        <div class="my-1 border-t border-[#E7E5E4]"></div>
+        {#each TOPICS as topic}
+          <a
+            href={`/topics/${topicToSlug(topic)}`}
+            role="menuitem"
+            class="flex items-center justify-between px-3.5 py-2 rounded-xl text-[14px] text-[#18181B] hover:bg-[#F5F5F4] transition-colors"
+          >
+            <span>{topic}</span>
+            <span class="text-[12px] text-[#68686E] tabular-nums">{topicCounts[topic] ?? 0}</span>
+          </a>
+        {/each}
+      </div>
+    {/if}
+  </div>
+
+  <a
+    href="/about"
+    class={`relative py-1 transition-opacity hover:opacity-70 ${
+      isAbout ? 'font-medium after:absolute after:left-0 after:right-0 after:-bottom-0.5 after:h-[1.5px] after:bg-[#18181B]' : 'font-normal text-[#3F3F46]'
+    }`}
+  >
+    About
+  </a>
+</nav>
+
+<!-- Right action controls -->
+<div class="flex items-center gap-2 sm:gap-3 justify-self-end">
+  <button
+    type="button"
+    onclick={openSearch}
+    aria-label="Search stories (Command+K)"
+    title="Search stories (⌘K)"
+    class="w-10 h-10 rounded-full text-[#18181B] hover:bg-[#F5F5F4] transition-colors inline-flex items-center justify-center cursor-pointer"
+  >
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.75" />
+      <path d="M20 20l-3.8-3.8" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+    </svg>
+  </button>
+
+  <button
+    type="button"
+    onclick={openReadingList}
+    class="inline-flex items-center gap-2 rounded-full bg-[#18181B] text-[#FDFDFC] px-4 sm:px-5 h-10 sm:h-11 text-[14px] font-medium hover:opacity-88 transition-opacity cursor-pointer whitespace-nowrap"
+  >
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+    </svg>
+    <span class="hidden sm:inline">Reading list</span>
+    {#if savedCount > 0}
+      <span
+        class="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-[#FDFDFC] text-[#18181B] text-[11px] font-semibold tabular-nums"
+      >
+        {savedCount}
+      </span>
+    {/if}
+  </button>
+
+  <button
+    type="button"
+    onclick={() => (mobileMenuOpen = !mobileMenuOpen)}
+    aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+    aria-expanded={mobileMenuOpen}
+    class="md:hidden w-10 h-10 rounded-full text-[#18181B] hover:bg-[#F5F5F4] transition-colors inline-flex items-center justify-center cursor-pointer"
+  >
+    {#if mobileMenuOpen}
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      </svg>
+    {:else}
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      </svg>
+    {/if}
+  </button>
+</div>
+
+<!-- Mobile navigation drawer -->
+{#if mobileMenuOpen}
+  <div class="md:hidden fixed inset-x-0 top-[76px] bottom-0 z-50 bg-[#FDFDFC] border-t border-[#E7E5E4] overflow-y-auto px-5 py-6">
+    <div class="flex flex-col gap-1">
+      <a
+        href="/"
+        onclick={() => (mobileMenuOpen = false)}
+        class={`py-3 text-[22px] font-serif border-b border-[#E7E5E4] ${isHome ? 'text-[#18181B]' : 'text-[#68686E]'}`}
+      >
+        Home
+      </a>
+      <a
+        href="/about"
+        onclick={() => (mobileMenuOpen = false)}
+        class={`py-3 text-[22px] font-serif border-b border-[#E7E5E4] ${isAbout ? 'text-[#18181B]' : 'text-[#68686E]'}`}
+      >
+        About
+      </a>
+    </div>
+
+    <div class="mt-7">
+      <p class="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#68686E] mb-3">
+        Topics
+      </p>
+      <div class="flex flex-col">
+        <a
+          href="/topics"
+          onclick={() => (mobileMenuOpen = false)}
+          class="flex items-center justify-between py-2.5 text-[16px] text-[#18181B] border-b border-[#E7E5E4]/70"
+        >
+          <span>All topics</span>
+          <span class="text-[13px] text-[#68686E] tabular-nums">
+            {Object.values(topicCounts).reduce((a, b) => a + b, 0)}
+          </span>
+        </a>
+        {#each TOPICS as topic}
+          <a
+            href={`/topics/${topicToSlug(topic)}`}
+            onclick={() => (mobileMenuOpen = false)}
+            class="flex items-center justify-between py-2.5 text-[16px] text-[#18181B] border-b border-[#E7E5E4]/70"
+          >
+            <span>{topic}</span>
+            <span class="text-[13px] text-[#68686E] tabular-nums">{topicCounts[topic] ?? 0}</span>
+          </a>
+        {/each}
+      </div>
+    </div>
+  </div>
+{/if}
