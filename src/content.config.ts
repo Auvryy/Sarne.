@@ -18,7 +18,7 @@ const stories = defineCollection({
   schema: z.object({
     title: z.string(),
     titleItalic: z.string().optional(),
-    topic: z.enum(['Design', 'Travel', 'Photography', 'Culture', 'Lifestyle']),
+    topic: z.enum(['Design', 'Tooling', 'Security', 'Systems', 'Notes']),
     publishedAt: z.coerce.date(),
     readTime: z.string(),
     excerpt: z.string(),
@@ -30,9 +30,9 @@ const stories = defineCollection({
       location: z.string(),
       stampLabel: z.string(),
       stampPalette: stampPaletteSchema,
-      greeting: z.string().default('Dear reader,'),
+      greeting: z.string().default('Hey there,'),
       note: z.string(),
-      signature: z.string().default('— Sarne'),
+      signature: z.string().default('— Andy'),
     }),
   }),
 });

@@ -122,10 +122,10 @@ export async function getFeaturedStories(): Promise<StorySummary[]> {
 export function getTopicCounts(stories: StorySummary[]): Record<Topic, number> {
   const counts: Record<Topic, number> = {
     Design: 0,
-    Travel: 0,
-    Photography: 0,
-    Culture: 0,
-    Lifestyle: 0,
+    Tooling: 0,
+    Security: 0,
+    Systems: 0,
+    Notes: 0,
   };
   for (const story of stories) {
     counts[story.topic] += 1;

@@ -1,0 +1,31 @@
+---
+title: "SuriOS: Mapping Road Hazards"
+topic: "Systems"
+publishedAt: "2026-10-20T12:50"
+readTime: "2 min read"
+excerpt: "A community map for documenting damaged roads and local infrastructure around Santa Cruz, Laguna with clear public updates."
+coverImage: "/images/projects/surios.webp"
+coverAlt: "SuriOS hazard map showing color-coded road safety pins around Santa Cruz, Laguna."
+featured: false
+postcard:
+  location: "Santa Cruz, Laguna"
+  stampLabel: "SURIOS"
+  stampPalette: "botanical"
+  greeting: "Hey there,"
+  note: "Testing map pins on real streets I actually drive through makes every bug immediately obvious."
+  signature: "— Andy"
+---
+
+[SuriOS](https://github.com/Auvryy/surios-ai) (from the Tagalog word *suri*, meaning to inspect) started as a way for people in Santa Cruz, Laguna to document broken roads, drainage issues, streetlights, and other everyday public hazards on one shared map.
+
+I built the interface in SvelteKit with flat matte surfaces, clean 1px borders, and color-coded severity pins so the map stays easy to read even when reports overlap.
+
+## How it keeps reports useful
+
+- Photos are checked against what is actually visible instead of trusting guesses alone
+- Nearby reports only merge when the location and evidence point to the same hazard
+- Official progress updates can link directly to photos, budgets, and explanations
+
+Seeing real local streets and barangay names inside a tool I wrote made the whole project feel grounded from day one.
+
+[postcard]

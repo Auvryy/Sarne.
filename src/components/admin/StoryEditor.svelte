@@ -30,26 +30,28 @@
     'botanical',
   ];
 
-  const PLACEHOLDER_COVERS = [
-    '/images/placeholder-travel.svg',
-    '/images/placeholder-design.svg',
-    '/images/placeholder-photography.svg',
-    '/images/placeholder-culture.svg',
-    '/images/placeholder-lifestyle.svg',
-    '/images/placeholder-gallery.svg',
-    '/images/placeholder-listening.svg',
+  const PROJECT_COVERS = [
+    '/images/projects/formue-workbench.png',
+    '/images/projects/formue-landing.png',
+    '/images/projects/auvry-desk.webp',
+    '/images/projects/auvry-board.webp',
+    '/images/projects/zeezty.webp',
+    '/images/projects/xagy.webp',
+    '/images/projects/snarx.webp',
+    '/images/projects/surios.webp',
+    '/images/projects/bagoo.webp',
   ];
 
   const TOPIC_DEFAULT_COVER: Record<Topic, string> = {
-    Design: '/images/placeholder-design.svg',
-    Travel: '/images/placeholder-travel.svg',
-    Photography: '/images/placeholder-photography.svg',
-    Culture: '/images/placeholder-culture.svg',
-    Lifestyle: '/images/placeholder-lifestyle.svg',
+    Design: '/images/projects/formue-workbench.png',
+    Tooling: '/images/projects/xagy.webp',
+    Security: '/images/projects/snarx.webp',
+    Systems: '/images/projects/surios.webp',
+    Notes: '/images/projects/auvry-board.webp',
   };
 
   function handleTopicChange() {
-    if (!storyId && PLACEHOLDER_COVERS.includes(coverImage)) {
+    if (!storyId && PROJECT_COVERS.includes(coverImage)) {
       coverImage = TOPIC_DEFAULT_COVER[topic];
     }
   }
@@ -90,21 +92,21 @@
     initialStory?.bodyMarkdown ||
       'Write your essay here. Paste any screenshot directly into the editor to upload it.\n\n## Subheading\n\nContinue your thoughts...\n\n[postcard]'
   );
-  let coverImage = $state(initialStory?.coverImage || '/images/placeholder-design.svg');
+  let coverImage = $state(initialStory?.coverImage || '/images/projects/formue-workbench.png');
   let coverAlt = $state(initialStory?.coverAlt || '');
   let featured = $state(initialStory?.featured || false);
   let featuredOrder = $state<number>(initialStory?.featuredOrder || 1);
 
-  let postcardLocation = $state(initialStory?.postcard.location || 'Manila, Philippines');
-  let postcardStampLabel = $state(initialStory?.postcard.stampLabel || 'MANILA');
+  let postcardLocation = $state(initialStory?.postcard.location || 'Laguna, Philippines');
+  let postcardStampLabel = $state(initialStory?.postcard.stampLabel || 'LAGUNA');
   let postcardStampPalette = $state<StampPalette>(
     initialStory?.postcard.stampPalette || 'terracotta'
   );
-  let postcardGreeting = $state(initialStory?.postcard.greeting || 'Dear reader,');
+  let postcardGreeting = $state(initialStory?.postcard.greeting || 'Hey there,');
   let postcardNote = $state(
-    initialStory?.postcard.note || 'A quiet note from where I wrote this piece.'
+    initialStory?.postcard.note || 'Thanks for reading about what I am building.'
   );
-  let postcardSignature = $state(initialStory?.postcard.signature || '— Sarne');
+  let postcardSignature = $state(initialStory?.postcard.signature || '— Andy');
 
   let mode = $state<'write' | 'preview'>('write');
   let previewHtml = $state('');
@@ -934,9 +936,9 @@
           </div>
         {/if}
         <div>
-          <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#68686E] mb-3">Placeholder covers</p>
+          <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#68686E] mb-3">Project screenshots</p>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {#each PLACEHOLDER_COVERS as url}
+            {#each PROJECT_COVERS as url}
               <button
                 type="button"
                 onclick={() => selectFromLibrary(url)}

@@ -1,0 +1,29 @@
+---
+title: "snarx: Local AI Sandbox"
+topic: "Security"
+publishedAt: "2026-11-25T18:11"
+readTime: "2 min read"
+excerpt: "A local-first firewall and Linux sandbox that sits between coding agents and MCP servers so untrusted tools stay contained."
+coverImage: "/images/projects/snarx.webp"
+coverAlt: "snarx offline trace and policy inspector showing declarative firewall rules."
+featured: false
+postcard:
+  location: "Laguna, Philippines"
+  stampLabel: "SNARX"
+  stampPalette: "alpine"
+  greeting: "Hey there,"
+  note: "If a tool asks to read my SSH keys, it should hit a wall immediately—no cloud upload needed."
+  signature: "— Andy"
+---
+
+AI coding agents and MCP servers run directly on your laptop, often with access to your `.env` files, SSH keys, and shell. I started [snarx](https://github.com/Auvryy/snarx) to put a safety fence around them without sending logs to any cloud service.
+
+It is a hybrid TypeScript and Rust project with three main pieces:
+
+- **MCP firewall** that inspects tool messages before forwarding, catches hidden Unicode prompt injections, blocks credential-path reads, and stops sudden tool-definition changes
+- **Linux sandbox** using Bubblewrap (`bwrap`) and Landlock with scrubbed environment variables and no network access by default
+- **Offline browser inspector** that lets you drop in a signed `.snarx` trace file and check what happened right in your browser
+
+Everything fails closed: if a tool tries something it should not do, it gets blocked right away.
+
+[postcard]

@@ -1,6 +1,6 @@
 import { z } from 'astro:content';
 
-export const topicSchema = z.enum(['Design', 'Travel', 'Photography', 'Culture', 'Lifestyle']);
+export const topicSchema = z.enum(['Design', 'Tooling', 'Security', 'Systems', 'Notes']);
 
 export const stampPaletteSchema = z.enum([
   'alpine',
@@ -37,7 +37,7 @@ export const storyInputSchema = z.object({
   readTime: z.string().trim().max(32).optional(),
   excerpt: z.string().trim().max(500).default(''),
   bodyMarkdown: z.string().max(120_000).default(''),
-  coverImage: safeImageUrl.default('/images/placeholder-design.svg'),
+  coverImage: safeImageUrl.default('/images/projects/auvry-board.webp'),
   coverAlt: z.string().trim().max(240).default(''),
   featured: z.boolean().default(false),
   featuredOrder: z.number().int().min(1).max(20).optional().nullable(),
@@ -45,9 +45,9 @@ export const storyInputSchema = z.object({
     location: z.string().trim().min(1, 'Postcard location is required').max(80),
     stampLabel: z.string().trim().min(1, 'Stamp label is required').max(20),
     stampPalette: stampPaletteSchema,
-    greeting: z.string().trim().min(1).max(80).default('Dear reader,'),
+    greeting: z.string().trim().min(1).max(80).default('Hey there,'),
     note: z.string().trim().min(1, 'Postcard note is required').max(360),
-    signature: z.string().trim().min(1).max(60).default('— Sarne'),
+    signature: z.string().trim().min(1).max(60).default('— Andy'),
   }),
 });
 

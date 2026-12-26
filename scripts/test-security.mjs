@@ -169,16 +169,16 @@ async function run() {
       publishedAt: '2026-10-15',
       excerpt: 'Testing draft isolation and XSS filtering.',
       bodyMarkdown: 'Hello clean world <script>alert(1)</script><img src="x" onerror="alert(2)">',
-      coverImage: '/images/placeholder-design.svg',
-      coverAlt: 'Placeholder',
+      coverImage: '/images/projects/formue-workbench.png',
+      coverAlt: 'Formue workbench screenshot',
       featured: false,
       postcard: {
-        location: 'Test City',
+        location: 'Laguna, Philippines',
         stampLabel: 'TEST',
         stampPalette: 'alpine',
-        greeting: 'Dear reader,',
+        greeting: 'Hey there,',
         note: 'Safe note.',
-        signature: '— Sarne',
+        signature: '— Andy',
       },
     };
 
@@ -277,7 +277,7 @@ async function run() {
     });
     assert.equal(secretDraftRes.status, 201, 'Secret draft creation must succeed');
 
-    const bodySearch = await (await fetch(`${BASE}/api/search?q=perspiciatis`)).json();
+    const bodySearch = await (await fetch(`${BASE}/api/search?q=Bubblewrap`)).json();
     assert.ok(
       Array.isArray(bodySearch.results) && bodySearch.results.length >= 1,
       'Full-text search must match essay body words'
@@ -290,6 +290,22 @@ async function run() {
     const draftSearch = await (await fetch(`${BASE}/api/search?q=zxqv_draft_only_991`)).json();
     assert.equal(draftSearch.results.length, 0, 'Public search must NEVER leak draft stories');
     console.log('✓ 9. Full-text search matches published body text and hides drafts');
+
+    // 10. Backdating date + time persists cleanly
+    const backdateRes = await fetch(`${BASE}/api/admin/stories/${created.id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: BASE,
+        Cookie: cookiePair,
+        'X-CSRF-Token': csrfToken,
+      },
+      body: JSON.stringify({ ...draftPayload, status: 'published', publishedAt: '2024-05-10T08:15' }),
+    });
+    assert.equal(backdateRes.status, 200, 'Backdated story update must succeed');
+    const backdated = (await backdateRes.json()).story;
+    assert.equal(backdated.publishedAt, '2024-05-10T08:15', 'Exact date and time must persist');
+    console.log('✓ 10. Backdating exact date and time verified');
 
     // 8. Logout revokes session server-side
     const logoutRes = await fetch(`${BASE}/api/auth/logout`, {
@@ -308,7 +324,7 @@ async function run() {
     assert.equal(afterLogout.status, 401, 'Revoked session cookie must return 401');
     console.log('✓ 8. Logout revokes session server-side');
 
-    console.log('\nAll 8 security checks PASSED.');
+    console.log('\nAll 10 security, search, and backdating checks PASSED.');
   } finally {
     server.kill('SIGTERM');
     fs.rmSync(tmpDir, { recursive: true, force: true });
