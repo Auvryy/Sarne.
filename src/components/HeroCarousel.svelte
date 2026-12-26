@@ -54,13 +54,13 @@
         />
       {/each}
 
-      <!-- Subtle editorial scrim for crisp white typography -->
+      <!-- Editorial scrim for crisp white typography over both bright and dark screenshots -->
       <div
-        class="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#18181B]/78 via-[#18181B]/32 to-[#18181B]/10"
+        class="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#18181B]/88 via-[#18181B]/58 to-[#18181B]/12"
         aria-hidden="true"
       ></div>
       <div
-        class="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#18181B]/68 to-transparent"
+        class="pointer-events-none absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-[#18181B]/80 via-[#18181B]/32 to-transparent"
         aria-hidden="true"
       ></div>
 
