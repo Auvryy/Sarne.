@@ -1,0 +1,14 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import HeroCarousel from '../components/HeroCarousel.svelte';
+import StoryFeed from '../components/StoryFeed.svelte';
+import { getAllStories, getFeaturedStories } from '../lib/stories';
+
+const allStories = await getAllStories();
+const featuredStories = await getFeaturedStories();
+---
+
+<BaseLayout>
+  <HeroCarousel client:load stories={featuredStories} />
+  <StoryFeed client:load stories={allStories} />
+</BaseLayout>
