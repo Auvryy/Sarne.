@@ -339,6 +339,27 @@
     }
     libraryOpen = false;
   }
+
+  function handlePreviewClick(event: MouseEvent) {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('[data-open-postcard]')) {
+      event.preventDefault();
+      openLivePostcardPreview();
+    }
+  }
+
+  $effect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        void saveStory();
+      } else if (event.key === 'Escape' && libraryOpen) {
+        libraryOpen = false;
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 </script>
 
 <div class="min-h-[100dvh] flex flex-col">
@@ -648,7 +669,11 @@
             <img src={coverImage} alt={coverAlt || 'Cover'} class="w-full h-full object-cover" />
           </div>
 
-          <div class="max-w-[640px] mx-auto mt-10 editorial-prose">
+          <div
+            class="max-w-[640px] mx-auto mt-10 editorial-prose"
+            role="presentation"
+            onclick={handlePreviewClick}
+          >
             {#if previewLoading}
               <p class="text-[#68686E] font-sans text-[14px]">Rendering sanitized preview...</p>
             {:else}

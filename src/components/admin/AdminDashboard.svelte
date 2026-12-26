@@ -16,7 +16,7 @@
   let { initialStories, stats }: Props = $props();
 
   let stories = $state<StoryRecord[]>(initialStories);
-  let statusFilter = $state<'all' | 'published' | 'draft'>('all');
+  let statusFilter = $state<'all' | 'published' | 'draft' | 'featured'>('all');
   let query = $state('');
   let pendingDeleteId = $state<string | null>(null);
   let busyId = $state<string | null>(null);
@@ -33,7 +33,10 @@
   const filtered = $derived.by(() => {
     const q = query.trim().toLowerCase();
     return stories.filter((s) => {
-      if (statusFilter !== 'all' && s.status !== statusFilter) return false;
+      if (statusFilter === 'featured' && !s.featured) return false;
+      if ((statusFilter === 'published' || statusFilter === 'draft') && s.status !== statusFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
         s.fullTitle.toLowerCase().includes(q) ||
@@ -155,34 +158,53 @@
     </a>
   </div>
 
-  <!-- Minimal hairline KPI bar -->
+  <!-- Minimal hairline KPI bar (clickable filters & media link) -->
   <div class="grid grid-cols-2 sm:grid-cols-5 border-b border-[#E7E5E4] divide-y sm:divide-y-0 sm:divide-x divide-[#E7E5E4]">
-    <div class="py-4 pr-4">
+    <button
+      type="button"
+      onclick={() => (statusFilter = 'all')}
+      class="py-4 pr-4 text-left hover:bg-[#F5F5F4]/60 transition-colors cursor-pointer"
+    >
       <p class="text-[12px] text-[#68686E]">Total</p>
       <p class="font-serif text-[28px] text-[#18181B] tabular-nums leading-tight mt-0.5">{computedStats.total}</p>
-    </div>
-    <div class="py-4 sm:px-4">
+    </button>
+    <button
+      type="button"
+      onclick={() => (statusFilter = 'published')}
+      class="py-4 sm:px-4 text-left hover:bg-[#F5F5F4]/60 transition-colors cursor-pointer"
+    >
       <p class="text-[12px] text-[#68686E]">Published</p>
       <p class="font-serif text-[28px] text-[#18181B] tabular-nums leading-tight mt-0.5">{computedStats.published}</p>
-    </div>
-    <div class="py-4 pr-4 sm:px-4">
+    </button>
+    <button
+      type="button"
+      onclick={() => (statusFilter = 'draft')}
+      class="py-4 pr-4 sm:px-4 text-left hover:bg-[#F5F5F4]/60 transition-colors cursor-pointer"
+    >
       <p class="text-[12px] text-[#68686E]">Drafts</p>
       <p class="font-serif text-[28px] text-[#18181B] tabular-nums leading-tight mt-0.5">{computedStats.drafts}</p>
-    </div>
-    <div class="py-4 sm:px-4">
+    </button>
+    <button
+      type="button"
+      onclick={() => (statusFilter = 'featured')}
+      class="py-4 sm:px-4 text-left hover:bg-[#F5F5F4]/60 transition-colors cursor-pointer"
+    >
       <p class="text-[12px] text-[#68686E]">Featured</p>
       <p class="font-serif text-[28px] text-[#18181B] tabular-nums leading-tight mt-0.5">{computedStats.featured}</p>
-    </div>
-    <div class="py-4 col-span-2 sm:col-span-1 sm:pl-4">
-      <p class="text-[12px] text-[#68686E]">Uploads</p>
+    </button>
+    <a
+      href="/admin/media"
+      class="py-4 col-span-2 sm:col-span-1 sm:pl-4 block hover:bg-[#F5F5F4]/60 transition-colors"
+    >
+      <p class="text-[12px] text-[#68686E]">Uploads →</p>
       <p class="font-serif text-[28px] text-[#18181B] tabular-nums leading-tight mt-0.5">{computedStats.uploads}</p>
-    </div>
+    </a>
   </div>
 
   <!-- Filter toolbar -->
   <div class="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E7E5E4]">
-    <div class="flex items-center gap-2">
-      {#each (['all', 'published', 'draft'] as const) as opt}
+    <div class="flex flex-wrap items-center gap-2">
+      {#each (['all', 'published', 'draft', 'featured'] as const) as opt}
         {@const active = statusFilter === opt}
         <button
           type="button"

@@ -173,13 +173,22 @@
                 Markdown
               </button>
               {#if pendingDeleteId === item.id}
-                <button
-                  type="button"
-                  onclick={() => removeItem(item.id)}
-                  class="h-8 px-3 rounded-full bg-[#C5543E] text-[#FDFDFC] text-[12px] font-medium cursor-pointer ml-auto"
-                >
-                  Confirm
-                </button>
+                <div class="flex items-center gap-1.5 ml-auto">
+                  <button
+                    type="button"
+                    onclick={() => removeItem(item.id)}
+                    class="h-8 px-3 rounded-full bg-[#C5543E] text-[#FDFDFC] text-[12px] font-medium cursor-pointer"
+                  >
+                    Confirm
+                  </button>
+                  <button
+                    type="button"
+                    onclick={() => (pendingDeleteId = null)}
+                    class="h-8 px-2 text-[12px] text-[#68686E] hover:text-[#18181B] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
               {:else}
                 <button
                   type="button"
