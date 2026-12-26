@@ -1,0 +1,179 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import StampBadge from '../../components/StampBadge.svelte';
+import ArticleRail from '../../components/ArticleRail.svelte';
+import BookmarkButton from '../../components/BookmarkButton.svelte';
+import { SITE, topicToSlug } from '../../config/site';
+import { getAllStoryEntries, normalizeSlug, toStorySummary } from '../../lib/stories';
+
+export async function getStaticPaths() {
+  const entries = await getAllStoryEntries();
+  return entries.map((entry) => ({
+    params: { slug: normalizeSlug(entry.id) },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const story = toStorySummary(entry);
+
+const allEntries = await getAllStoryEntries();
+const related = allEntries
+  .map(toStorySummary)
+  .filter((s) => s.slug !== story.slug)
+  .slice(0, 3);
+---
+
+<BaseLayout title={story.fullTitle} description={story.excerpt} ogImage={story.coverImage}>
+  <ArticleRail client:load slug={story.slug} title={story.fullTitle} />
+
+  <!-- Sub-bar back link -->
+  <div class="border-t border-[#E7E5E4]">
+    <div class="max-w-[1160px] mx-auto px-5 sm:px-8 pt-6 pb-2">
+      <a
+        href="/"
+        class="inline-flex items-center gap-2 text-[14px] text-[#18181B] hover:opacity-65 transition-opacity"
+      >
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path
+            d="M12.5 8H3.5M3.5 8L7.5 4M3.5 8L7.5 12"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span>All stories</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Article Header -->
+  <article>
+    <header class="max-w-[920px] mx-auto px-5 sm:px-8 pt-8 sm:pt-12 text-center">
+      <a
+        href={`/topics/${topicToSlug(story.topic)}`}
+        class="inline-block text-[12px] font-semibold uppercase tracking-[0.14em] text-[#18181B] hover:opacity-65 transition-opacity"
+      >
+        {story.topic}
+      </a>
+
+      <h1 class="mt-4 font-serif text-[40px] sm:text-[54px] md:text-[62px] font-normal leading-[1.06] tracking-[-0.03em] text-[#18181B] text-balance">
+        {story.fullTitle}
+      </h1>
+
+      <div class="mt-6 flex flex-wrap items-center justify-center gap-2.5 text-[14px] text-[#68686E]">
+        <img
+          src={SITE.author.avatar}
+          alt={SITE.author.name}
+          class="w-7 h-7 rounded-full object-cover bg-[#E7E5E4]"
+        />
+        <span class="font-medium text-[#18181B]">{SITE.author.name}</span>
+        <span aria-hidden="true">·</span>
+        <span>{story.formattedDate}</span>
+        <span aria-hidden="true">·</span>
+        <span>{story.readTime}</span>
+      </div>
+    </header>
+
+    <!-- Wide Hero Image with Interactive Postage Stamp -->
+    <div class="max-w-[960px] mx-auto px-5 sm:px-8 mt-10 sm:mt-12">
+      <div class="relative rounded-[14px] overflow-hidden bg-[#F5F5F4] aspect-[16/10]">
+        <img
+          src={story.coverImage}
+          alt={story.coverAlt}
+          class="w-full h-full object-cover"
+        />
+        <StampBadge client:load story={story} size="article" />
+      </div>
+    </div>
+
+    <!-- Article Body -->
+    <div
+      id="story-body"
+      class="max-w-[660px] mx-auto px-5 sm:px-6 mt-12 sm:mt-14 editorial-prose"
+    >
+      <Content />
+    </div>
+
+    <!-- Single-Author Bio Footer Card -->
+    <div class="max-w-[660px] mx-auto px-5 sm:px-6 mt-16">
+      <div class="border-t border-b border-[#E7E5E4] py-8 flex items-start gap-5">
+        <img
+          src={SITE.author.avatar}
+          alt={SITE.author.name}
+          class="w-16 h-16 rounded-full object-cover shrink-0 bg-[#E7E5E4]"
+        />
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 class="font-sans text-[16px] font-semibold text-[#18181B]">{SITE.author.name}</h2>
+            <a
+              href="/about"
+              class="text-[13px] font-medium text-[#68686E] hover:text-[#18181B] transition-colors"
+            >
+              About →
+            </a>
+          </div>
+          <p class="mt-1.5 text-[15px] leading-[1.6] text-[#52525B]">
+            {SITE.author.bio}
+          </p>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- More Stories Grid -->
+  {related.length > 0 && (
+    <section class="max-w-[1160px] mx-auto px-5 sm:px-8 mt-16 sm:mt-20">
+      <h2 class="font-serif text-[34px] sm:text-[42px] font-normal tracking-[-0.025em] text-[#18181B] mb-8">
+        More stories
+      </h2>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-12">
+        {related.map((item) => (
+          <article class="group">
+            <div class="relative rounded-xl overflow-hidden bg-[#F5F5F4] aspect-[16/10]">
+              <a href={`/stories/${item.slug}`} class="block w-full h-full">
+                <img
+                  src={item.coverImage}
+                  alt={item.coverAlt}
+                  class="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+                  loading="lazy"
+                />
+              </a>
+              <div class="absolute top-3.5 right-3.5 z-10">
+                <BookmarkButton
+                  client:idle
+                  slug={item.slug}
+                  title={item.fullTitle}
+                  variant="floating"
+                  size={16}
+                />
+              </div>
+            </div>
+
+            <p class="mt-4 text-[13px] font-semibold text-[#18181B]">{item.topic}</p>
+            <h3 class="mt-1.5 font-serif text-[26px] sm:text-[30px] font-normal leading-[1.16] tracking-[-0.02em] text-[#18181B]">
+              <a href={`/stories/${item.slug}`} class="hover:opacity-72 transition-opacity">
+                {item.fullTitle}
+              </a>
+            </h3>
+            <p class="mt-2.5 text-[14px] text-[#68686E]">
+              {item.formattedDate} · {item.readTime}
+            </p>
+          </article>
+        ))}
+      </div>
+    </section>
+  )}
+</BaseLayout>
+
+<style>
+  @media (max-width: 1279px) {
+    :global(footer) {
+      padding-bottom: 4.5rem;
+    }
+  }
+</style>
