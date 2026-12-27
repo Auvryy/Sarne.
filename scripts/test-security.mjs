@@ -252,7 +252,10 @@ async function run() {
     const servedImg = await fetch(`${BASE}${media.url}`);
     assert.equal(servedImg.status, 200, 'Uploaded PNG should serve cleanly');
     assert.equal(servedImg.headers.get('x-content-type-options'), 'nosniff');
-    assert.equal(servedImg.headers.get('content-security-policy'), "default-src 'none'; sandbox");
+    assert.equal(
+      servedImg.headers.get('content-security-policy'),
+      "default-src 'none'; frame-ancestors 'none'; sandbox"
+    );
 
     const traversal = await fetch(`${BASE}/uploads/..%2F..%2F.env`);
     assert.ok(traversal.status === 400 || traversal.status === 404, 'Path traversal must be rejected');
@@ -380,24 +383,281 @@ async function run() {
     assert.ok(!videoPreviewHtml.includes('onerror='), 'Video onerror must be stripped');
     console.log('✓ 11. GIF/MP4 uploads, HTTP Range 206 streaming, and safe video rendering verified');
 
-    // 8. Logout revokes session server-side
+    // 12. Malformed percent-encoded Cookie header must never crash routes with 500
+    const badCookieHome = await fetch(`${BASE}/`, {
+      headers: { Cookie: 'bad=%ZZ; broken=%E0%A4%A' },
+    });
+    assert.equal(badCookieHome.status, 200, 'Malformed Cookie must still render / with 200');
+    const badCookieApi = await fetch(`${BASE}/api/admin/stories`, {
+      headers: { Cookie: 'bad=%ZZ; broken=%E0%A4%A' },
+    });
+    assert.equal(badCookieApi.status, 401, 'Malformed Cookie on admin API must return 401');
+    console.log('✓ 12. Malformed Cookie header handled without 500 crash');
+
+    // 13. Stored </script> breakout inside JSON payload is escaped
+    const breakoutPayload = {
+      ...draftPayload,
+      title: 'Escape </script><script>alert(77)</script> Test',
+      excerpt: 'Contains </script> safely.',
+      status: 'published',
+      postcard: {
+        ...draftPayload.postcard,
+        note: 'Note with </script> and & symbols.',
+      },
+    };
+    const breakoutRes = await fetch(`${BASE}/api/admin/stories`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: BASE,
+        Cookie: cookiePair,
+        'X-CSRF-Token': csrfToken,
+      },
+      body: JSON.stringify(breakoutPayload),
+    });
+    assert.equal(breakoutRes.status, 201, 'Breakout test story must save');
+    const { story: breakoutStory } = await breakoutRes.json();
+    const breakoutHtml = await (await fetch(`${BASE}/stories/${breakoutStory.slug}`)).text();
+    const payloadMatch = breakoutHtml.match(
+      /<script id="sarne-story-payload" type="application\/json">([\s\S]*?)<\/script>/
+    );
+    assert.ok(payloadMatch, 'Story JSON script tag must exist intact');
+    assert.ok(!payloadMatch[1].includes('</script>'), 'JSON payload must not contain raw </script>');
+    assert.ok(payloadMatch[1].includes('\\u003c/script\\u003e'), 'JSON payload must escape < and >');
+    const parsedBack = JSON.parse(payloadMatch[1]);
+    assert.equal(parsedBack.title, breakoutPayload.title, 'Escaped JSON must parse back faithfully');
+    console.log('✓ 13. Stored </script> JSON payload breakout escaped safely');
+
+    // 14. Postcard token spoofing and fenced code blocks stay safe
+    const spoofPreviewRes = await fetch(`${BASE}/api/admin/preview`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: BASE,
+        Cookie: cookiePair,
+        'X-CSRF-Token': csrfToken,
+      },
+      body: JSON.stringify({
+        markdown: [
+          '![SARNE_POSTCARD_CALLOUT_SLOT](/images/projects/xagy.webp)',
+          '',
+          '```md',
+          '[postcard]',
+          '![Demo](/uploads/example.mp4)',
+          '```',
+          '',
+          '[postcard]',
+        ].join('\n'),
+        location: 'Manila $& Test',
+      }),
+    });
+    assert.equal(spoofPreviewRes.status, 200, 'Spoof preview must return 200');
+    const spoofHtml = (await spoofPreviewRes.json()).html;
+    assert.ok(
+      spoofHtml.includes('alt="SARNE_POSTCARD_CALLOUT_SLOT"'),
+      'Legacy static token inside alt attribute must remain plain text'
+    );
+    assert.ok(spoofHtml.includes('<pre><code class="language-md">'), 'Fenced code block must stay intact');
+    assert.ok(spoofHtml.includes('[postcard]'), 'Literal [postcard] inside code fence must not be expanded');
+    assert.ok(spoofHtml.includes('Manila $&amp; Test'), 'Dollar pattern in location must not be mangled');
+    const calloutCount = (spoofHtml.match(/data-postcard-callout/g) || []).length;
+    assert.equal(calloutCount, 1, 'Only standalone [postcard] outside fences should expand');
+    console.log('✓ 14. Postcard token spoofing and code fence integrity verified');
+
+    // 15. JSON null, oversized body (413), and non-JSON Content-Type (415)
+    const nullPreview = await fetch(`${BASE}/api/admin/preview`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: BASE,
+        Cookie: cookiePair,
+        'X-CSRF-Token': csrfToken,
+      },
+      body: 'null',
+    });
+    assert.equal(nullPreview.status, 400, 'JSON null preview must return 400, not 500');
+
+    const bigLogin = await fetch(`${BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: BASE,
+      },
+      body: JSON.stringify({ username: TEST_USER, password: 'x'.repeat(5000) }),
+    });
+    assert.equal(bigLogin.status, 413, 'Oversized login body must return 413');
+
+    const textLogin = await fetch(`${BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/plain',
+        Origin: BASE,
+      },
+      body: JSON.stringify({ username: TEST_USER, password: TEST_PASS }),
+    });
+    assert.equal(textLogin.status, 415, 'Non-JSON login Content-Type must return 415');
+    console.log('✓ 15. JSON null (400), oversized body (413), and wrong Content-Type (415) verified');
+
+    // 16. HEAD, suffix range, invalid range (416), multi-range fallback (200), and ETag/304
+    const headRes = await fetch(`${BASE}${mp4Media.url}`, { method: 'HEAD' });
+    assert.equal(headRes.status, 200, 'HEAD on upload must return 200');
+    assert.equal(headRes.headers.get('accept-ranges'), 'bytes');
+    const etag = headRes.headers.get('etag');
+    assert.ok(etag, 'HEAD must include ETag');
+    assert.equal(
+      headRes.headers.get('content-security-policy'),
+      "default-src 'none'; frame-ancestors 'none'; sandbox"
+    );
+    assert.equal((await headRes.arrayBuffer()).byteLength, 0, 'HEAD response must have empty body');
+
+    const suffixRes = await fetch(`${BASE}${mp4Media.url}`, {
+      headers: { Range: 'bytes=-10' },
+    });
+    assert.equal(suffixRes.status, 206, 'Suffix range must return 206');
+    const suffixBytes = Buffer.from(await suffixRes.arrayBuffer());
+    assert.deepEqual(suffixBytes, TINY_MP4.subarray(TINY_MP4.length - 10), 'Suffix range must return last 10 bytes');
+
+    const emptyRange = await fetch(`${BASE}${mp4Media.url}`, { headers: { Range: 'bytes=-' } });
+    assert.equal(emptyRange.status, 416, 'Empty range bytes=- must return 416');
+
+    const zeroSuffix = await fetch(`${BASE}${mp4Media.url}`, { headers: { Range: 'bytes=-0' } });
+    assert.equal(zeroSuffix.status, 416, 'Zero suffix range bytes=-0 must return 416');
+
+    const multiRange = await fetch(`${BASE}${mp4Media.url}`, {
+      headers: { Range: 'bytes=0-3, 4-7' },
+    });
+    assert.equal(multiRange.status, 200, 'Multi-range must fall back to 200 full file');
+
+    const notModRes = await fetch(`${BASE}${mp4Media.url}`, {
+      headers: { 'If-None-Match': etag },
+    });
+    assert.equal(notModRes.status, 304, 'Matching If-None-Match must return 304');
+    console.log('✓ 16. HEAD, suffix range, 416 invalid ranges, multi-range fallback, and 304 ETag verified');
+
+    // 17. ?kind=image rejects MP4 before saving
+    const imgOnlyMp4 = new FormData();
+    imgOnlyMp4.append('file', new Blob([TINY_MP4], { type: 'video/mp4' }), 'cover.mp4');
+    const imgOnlyRes = await fetch(`${BASE}/api/admin/upload?kind=image`, {
+      method: 'POST',
+      headers: { Origin: BASE, Cookie: cookiePair, 'X-CSRF-Token': csrfToken },
+      body: imgOnlyMp4,
+    });
+    assert.equal(imgOnlyRes.status, 415, '?kind=image must reject MP4 with 415');
+    console.log('✓ 17. ?kind=image upload guard rejects video with 415');
+
+    // 18. SQL LIKE wildcard escaping in /api/search
+    const wildcardSearch = await (await fetch(`${BASE}/api/search?q=%25`)).json();
+    assert.equal(wildcardSearch.results.length, 0, 'Searching literal % must not match all stories');
+    console.log('✓ 18. SQL LIKE wildcard escaping verified');
+
+    // 19. Validation rejects invalid calendar dates, protocol-relative URLs, and video coverImage
+    for (const [label, patch] of [
+      ['invalid date', { publishedAt: '2026-99-99T99:99' }],
+      ['protocol-relative cover', { coverImage: '//evil.example/a.png' }],
+      ['video cover', { coverImage: '/uploads/demo.mp4' }],
+    ]) {
+      const badStoryRes = await fetch(`${BASE}/api/admin/stories`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: BASE,
+          Cookie: cookiePair,
+          'X-CSRF-Token': csrfToken,
+        },
+        body: JSON.stringify({ ...draftPayload, ...patch }),
+      });
+      assert.equal(badStoryRes.status, 400, `${label} must be rejected with 400`);
+    }
+    console.log('✓ 19. Invalid dates, protocol-relative URLs, and video covers rejected (400)');
+
+    // 20. Draft preview includes Cache-Control no-store and X-Robots-Tag noindex
+    const draftList = await (
+      await fetch(`${BASE}/api/admin/stories?status=draft`, { headers: { Cookie: cookiePair } })
+    ).json();
+    const secretDraft = draftList.stories.find((s) => s.title === 'Hidden Draft Verification');
+    assert.ok(secretDraft, 'Secret draft must exist in admin list');
+    const previewDraftRes = await fetch(`${BASE}/stories/${secretDraft.slug}?preview=1`, {
+      headers: { Cookie: cookiePair },
+    });
+    assert.equal(previewDraftRes.status, 200, 'Admin draft preview must return 200');
+    assert.ok(
+      (previewDraftRes.headers.get('cache-control') || '').includes('no-store'),
+      'Draft preview must set Cache-Control no-store'
+    );
+    assert.ok(
+      (previewDraftRes.headers.get('x-robots-tag') || '').includes('noindex'),
+      'Draft preview must set X-Robots-Tag noindex'
+    );
+    console.log('✓ 20. Draft preview cache & robots headers verified');
+
+    // 21. Styled 404 HTML responses for missing routes/stories/topics
+    for (const missingPath of ['/does-not-exist', '/stories/nope-slug', '/topics/nope-topic']) {
+      const nf = await fetch(`${BASE}${missingPath}`);
+      assert.equal(nf.status, 404, `${missingPath} must return 404`);
+      const nfHtml = await nf.text();
+      assert.ok(nfHtml.includes('<!DOCTYPE html>') || nfHtml.includes('<!doctype html>'), `${missingPath} must return HTML`);
+      assert.ok(nfHtml.includes('Sarne'), `${missingPath} must render styled Sarne 404 layout`);
+    }
+    console.log('✓ 21. Styled HTML 404 pages verified');
+
+    // 22. Spoofed leftmost X-Forwarded-For cannot bypass login rate limit when TRUST_PROXY=true
+    const spoofedBypass = await fetch(`${BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: BASE,
+        'X-Forwarded-For': '198.51.100.77, 203.0.113.10',
+      },
+      body: JSON.stringify({ username: TEST_USER, password: TEST_PASS }),
+    });
+    assert.equal(
+      spoofedBypass.status,
+      429,
+      'Spoofed leftmost X-Forwarded-For must NOT bypass rightmost-hop rate limit'
+    );
+    console.log('✓ 22. Spoofed leftmost X-Forwarded-For rate-limit bypass blocked');
+
+    // 23. Deleting sarne.db on disk while server runs auto-recovers cleanly
+    const dbFile = path.join(tmpDir, 'sarne.db');
+    fs.rmSync(dbFile, { force: true });
+    fs.rmSync(`${dbFile}-wal`, { force: true });
+    fs.rmSync(`${dbFile}-shm`, { force: true });
+    const afterResetHome = await fetch(`${BASE}/`);
+    assert.equal(afterResetHome.status, 200, 'Server must auto-reopen and re-seed after DB deletion');
+    assert.ok(fs.existsSync(dbFile), 'Fresh sarne.db must be recreated automatically');
+    console.log('✓ 23. Live SQLite DB deletion auto-recovery verified');
+
+    // 8. Logout revokes session server-side (re-login after DB reset)
+    const freshLogin = await fetch(`${BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: BASE,
+        'X-Forwarded-For': '203.0.113.21',
+      },
+      body: JSON.stringify({ username: TEST_USER, password: TEST_PASS }),
+    });
+    assert.equal(freshLogin.status, 200, 'Fresh login after DB recovery must succeed');
+    const freshCookie = (freshLogin.headers.get('set-cookie') || '').split(';')[0];
+    const freshCsrf = (await freshLogin.json()).csrfToken;
+
     const logoutRes = await fetch(`${BASE}/api/auth/logout`, {
       method: 'POST',
       headers: {
         Origin: BASE,
-        Cookie: cookiePair,
-        'X-CSRF-Token': csrfToken,
+        Cookie: freshCookie,
+        'X-CSRF-Token': freshCsrf,
       },
     });
     assert.equal(logoutRes.status, 200, 'Logout must return 200');
 
     const afterLogout = await fetch(`${BASE}/api/admin/stories`, {
-      headers: { Cookie: cookiePair },
+      headers: { Cookie: freshCookie },
     });
     assert.equal(afterLogout.status, 401, 'Revoked session cookie must return 401');
     console.log('✓ 8. Logout revokes session server-side');
 
-    console.log('\nAll 11 security, media, search, and backdating checks PASSED.');
+    console.log('\nAll 23 security, media, range, XSS, proxy, and recovery checks PASSED.');
   } finally {
     server.kill('SIGTERM');
     fs.rmSync(tmpDir, { recursive: true, force: true });
