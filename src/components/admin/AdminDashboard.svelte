@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { StoryRecord } from '../../lib/server/storiesRepo';
-  import { adminFetch } from '../../lib/adminClient';
+  import { adminFetch, formatApiError, safeJson } from '../../lib/adminClient';
 
   interface Props {
     initialStories: StoryRecord[];
@@ -19,8 +19,15 @@
   let statusFilter = $state<'all' | 'published' | 'draft' | 'featured'>('all');
   let query = $state('');
   let pendingDeleteId = $state<string | null>(null);
-  let busyId = $state<string | null>(null);
+  let busyIds = $state<Set<string>>(new Set());
   let toast = $state('');
+
+  function setBusy(id: string, busy: boolean) {
+    const next = new Set(busyIds);
+    if (busy) next.add(id);
+    else next.delete(id);
+    busyIds = next;
+  }
 
   const computedStats = $derived({
     total: stories.length,
@@ -55,7 +62,8 @@
   }
 
   async function toggleStatus(story: StoryRecord) {
-    busyId = story.id;
+    if (busyIds.has(story.id)) return;
+    setBusy(story.id, true);
     const nextStatus = story.status === 'published' ? 'draft' : 'published';
     try {
       const res = await adminFetch(`/api/admin/stories/${story.id}`, {
@@ -78,19 +86,20 @@
           postcard: story.postcard,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Update failed');
-      stories = stories.map((s) => (s.id === story.id ? data.story : s));
+      const data = await safeJson<{ story: StoryRecord }>(res);
+      if (!res.ok || !data.story) throw new Error(formatApiError(res, 'Update failed', data));
+      stories = stories.map((s) => (s.id === story.id ? data.story! : s));
       showToast(nextStatus === 'published' ? 'Story published.' : 'Moved to drafts.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Update failed.');
     } finally {
-      busyId = null;
+      setBusy(story.id, false);
     }
   }
 
   async function toggleFeatured(story: StoryRecord) {
-    busyId = story.id;
+    if (busyIds.has(story.id)) return;
+    setBusy(story.id, true);
     try {
       const res = await adminFetch(`/api/admin/stories/${story.id}`, {
         method: 'PUT',
@@ -112,30 +121,31 @@
           postcard: story.postcard,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Update failed');
-      stories = stories.map((s) => (s.id === story.id ? data.story : s));
+      const data = await safeJson<{ story: StoryRecord }>(res);
+      if (!res.ok || !data.story) throw new Error(formatApiError(res, 'Update failed', data));
+      stories = stories.map((s) => (s.id === story.id ? data.story! : s));
       showToast(!story.featured ? 'Added to featured carousel.' : 'Removed from featured.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Update failed.');
     } finally {
-      busyId = null;
+      setBusy(story.id, false);
     }
   }
 
   async function confirmDelete(id: string) {
-    busyId = id;
+    if (busyIds.has(id)) return;
+    setBusy(id, true);
     try {
       const res = await adminFetch(`/api/admin/stories/${id}`, { method: 'DELETE' });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Delete failed');
+      const data = await safeJson(res);
+      if (!res.ok) throw new Error(formatApiError(res, 'Delete failed', data));
       stories = stories.filter((s) => s.id !== id);
       pendingDeleteId = null;
       showToast('Story deleted.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Delete failed.');
     } finally {
-      busyId = null;
+      setBusy(id, false);
     }
   }
 </script>
@@ -284,7 +294,7 @@
           <div class="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
-              disabled={busyId === story.id}
+              disabled={busyIds.has(story.id)}
               onclick={() => toggleFeatured(story)}
               class="h-8 px-3 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[12px] font-medium text-[#18181B] hover:border-[#18181B] transition-colors cursor-pointer disabled:opacity-50"
             >
@@ -293,7 +303,7 @@
 
             <button
               type="button"
-              disabled={busyId === story.id}
+              disabled={busyIds.has(story.id)}
               onclick={() => toggleStatus(story)}
               class="h-8 px-3 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[12px] font-medium text-[#18181B] hover:border-[#18181B] transition-colors cursor-pointer disabled:opacity-50"
             >
@@ -319,9 +329,9 @@
             {#if pendingDeleteId === story.id}
               <button
                 type="button"
-                disabled={busyId === story.id}
+                disabled={busyIds.has(story.id)}
                 onclick={() => confirmDelete(story.id)}
-                class="h-8 px-3 rounded-full bg-[#C5543E] text-[#FDFDFC] text-[12px] font-medium cursor-pointer"
+                class="h-8 px-3 rounded-full bg-[#C5543E] text-[#FDFDFC] text-[12px] font-medium cursor-pointer disabled:opacity-50"
               >
                 Confirm
               </button>

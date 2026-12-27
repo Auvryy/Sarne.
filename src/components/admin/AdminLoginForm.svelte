@@ -32,7 +32,11 @@
         return;
       }
 
-      const safeNext = nextUrl.startsWith('/admin') && !nextUrl.startsWith('//') ? nextUrl : '/admin';
+      const safeNext =
+        (nextUrl === '/admin' || nextUrl.startsWith('/admin/')) &&
+        !nextUrl.startsWith('/admin/login')
+          ? nextUrl
+          : '/admin';
       window.location.href = safeNext;
     } catch {
       error = 'Network error. Please try again.';

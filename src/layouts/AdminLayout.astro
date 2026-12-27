@@ -145,11 +145,20 @@ const navItems = [
     <PostcardHost client:load />
 
     <script>
-      import { adminFetch } from '../lib/adminClient';
+      import { adminFetch, safeJson } from '../lib/adminClient';
       document.querySelectorAll('[data-admin-logout]').forEach((btn) => {
         btn.addEventListener('click', async () => {
-          await adminFetch('/api/auth/logout', { method: 'POST' });
-          window.location.href = '/admin/login';
+          try {
+            const res = await adminFetch('/api/auth/logout', { method: 'POST' });
+            if (!res.ok) {
+              const data = await safeJson(res);
+              alert(data.error || 'Could not sign out. Please try again.');
+              return;
+            }
+            window.location.href = '/admin/login';
+          } catch {
+            alert('Network error while signing out. Please try again.');
+          }
         });
       });
 

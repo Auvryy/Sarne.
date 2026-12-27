@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { AuditLogEntry } from '../../lib/server/security';
-  import { adminFetch, formatShortDate } from '../../lib/adminClient';
+  import { adminFetch, formatApiError, formatShortDate, safeJson } from '../../lib/adminClient';
 
   interface SessionSummary {
     id: string;
@@ -26,37 +26,49 @@
   let logs = $state<AuditLogEntry[]>(initialLogs);
   let revoking = $state(false);
   let message = $state('');
+  let error = $state('');
 
   const protections = [
     { label: 'Password hashing', detail: 'Salted scrypt (N=16384, r=8, p=1) + timingSafeEqual' },
     { label: 'Session cookies', detail: 'HMAC-signed, SHA-256 indexed in SQLite, HttpOnly, SameSite=Lax' },
     { label: 'CSRF & Origin guard', detail: 'Per-session X-CSRF-Token + strict same-origin verification' },
-    { label: 'Brute-force limiter', detail: '5 failed attempts / 15 min per IP → 429 + Retry-After' },
-    { label: 'Upload validation', detail: 'Magic-byte sniffing (JPEG/PNG/WebP/GIF/AVIF only, SVG blocked, 10 MB max)' },
+    { label: 'Brute-force limiter', detail: '5 failed attempts / 15 min per IP + global cap → 429 + Retry-After' },
+    { label: 'Upload validation', detail: 'Magic-byte sniffing (JPEG/PNG/WebP/GIF/AVIF 10 MB, MP4/WebM 50 MB, SVG blocked)' },
     { label: 'XSS & headers', detail: 'sanitize-html Markdown pipeline, CSP, nosniff, DENY framing' },
   ];
 
   async function refresh() {
-    const res = await adminFetch('/api/admin/security');
-    if (res.ok) {
-      const data = await res.json();
-      sessions = data.sessions;
-      logs = data.auditLogs;
+    try {
+      const res = await adminFetch('/api/admin/security');
+      const data = await safeJson<{ sessions: SessionSummary[]; auditLogs: AuditLogEntry[] }>(res);
+      if (!res.ok) {
+        error = formatApiError(res, 'Could not refresh security status', data);
+        return;
+      }
+      if (Array.isArray(data.sessions)) sessions = data.sessions;
+      if (Array.isArray(data.auditLogs)) logs = data.auditLogs;
+    } catch {
+      error = 'Network error while refreshing security status.';
     }
   }
 
   async function revokeOthers() {
     revoking = true;
     message = '';
+    error = '';
     try {
       const res = await adminFetch('/api/admin/security/revoke-others', {
         method: 'POST',
       });
-      const data = await res.json();
-      if (res.ok) {
-        message = `Revoked ${data.revokedCount} other active session(s).`;
-        await refresh();
+      const data = await safeJson<{ revokedCount: number }>(res);
+      if (!res.ok) {
+        error = formatApiError(res, 'Could not revoke sessions', data);
+        return;
       }
+      message = `Revoked ${data.revokedCount ?? 0} other active session(s).`;
+      await refresh();
+    } catch {
+      error = 'Network error while revoking sessions.';
     } finally {
       revoking = false;
     }
@@ -115,6 +127,11 @@
       {/if}
     </div>
 
+    {#if error}
+      <div role="alert" class="mb-4 rounded-xl border border-[#C5543E]/35 bg-[#C5543E]/6 px-4 py-2 text-[13px] text-[#8F3524]">
+        {error}
+      </div>
+    {/if}
     {#if message}
       <div class="mb-4 rounded-xl bg-[#18181B] text-[#FDFDFC] px-4 py-2 text-[13px] w-fit">
         {message}

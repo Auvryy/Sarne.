@@ -3,8 +3,11 @@
   import {
     adminFetch,
     extractClipboardImage,
+    formatApiError,
     formatBytes,
     formatShortDate,
+    safeJson,
+    sanitizeMarkdownAlt,
     uploadMediaFile,
   } from '../../lib/adminClient';
 
@@ -19,7 +22,15 @@
   let toast = $state('');
   let error = $state('');
   let pendingDeleteId = $state<string | null>(null);
+  let busyIds = $state<Set<string>>(new Set());
   let fileInput = $state<HTMLInputElement | null>(null);
+
+  function setBusy(id: string, busy: boolean) {
+    const next = new Set(busyIds);
+    if (busy) next.add(id);
+    else next.delete(id);
+    busyIds = next;
+  }
 
   function showToast(msg: string) {
     toast = msg;
@@ -29,36 +40,51 @@
   }
 
   async function handleUploads(files: FileList | File[]) {
+    if (uploading) return;
     const list = Array.from(files);
     if (list.length === 0) return;
 
     uploading = true;
     error = '';
     let count = 0;
+    const failures: string[] = [];
     try {
       for (const file of list) {
-        const uploaded = await uploadMediaFile(file);
-        items = [uploaded, ...items];
-        count += 1;
+        try {
+          const uploaded = await uploadMediaFile(file);
+          items = [uploaded, ...items];
+          count += 1;
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : 'Upload failed';
+          failures.push(`${file.name || 'file'}: ${reason}`);
+        }
       }
-      showToast(count === 1 ? 'File uploaded safely.' : `${count} files uploaded safely.`);
-    } catch (err) {
-      error = err instanceof Error ? err.message : 'Upload failed.';
+      if (count > 0) {
+        showToast(count === 1 ? 'File uploaded safely.' : `${count} files uploaded safely.`);
+      }
+      if (failures.length > 0) {
+        error = `Failed: ${failures.join(' · ')}`;
+      }
     } finally {
       uploading = false;
     }
   }
 
   async function removeItem(id: string) {
+    if (busyIds.has(id)) return;
+    setBusy(id, true);
+    error = '';
     try {
       const res = await adminFetch(`/api/admin/media/${id}`, { method: 'DELETE' });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Delete failed');
+      const data = await safeJson(res);
+      if (!res.ok) throw new Error(formatApiError(res, 'Delete failed', data));
       items = items.filter((i) => i.id !== id);
       pendingDeleteId = null;
       showToast('File deleted.');
     } catch (err) {
       error = err instanceof Error ? err.message : 'Delete failed.';
+    } finally {
+      setBusy(id, false);
     }
   }
 
@@ -73,7 +99,7 @@
 
   $effect(() => {
     const onPaste = (event: ClipboardEvent) => {
-      const file = extractClipboardImage(event);
+      const file = extractClipboardImage(event, { allowVideo: true });
       if (!file) return;
       event.preventDefault();
       void handleUploads([file]);
@@ -183,7 +209,12 @@
               </button>
               <button
                 type="button"
-                onclick={() => copy(`![${item.originalName}](${item.url})`, 'Markdown')}
+                onclick={() =>
+                  copy(
+                    `![${sanitizeMarkdownAlt(item.originalName) || (item.kind === 'video' ? 'Demo video' : 'Image')}](${item.url})`,
+                    'Markdown'
+                  )
+                }
                 class="h-8 px-3 rounded-full border border-[#E7E5E4] bg-[#FDFDFC] text-[12px] font-medium text-[#18181B] hover:border-[#18181B] cursor-pointer"
               >
                 Markdown
@@ -192,10 +223,11 @@
                 <div class="flex items-center gap-1.5 ml-auto">
                   <button
                     type="button"
+                    disabled={busyIds.has(item.id)}
                     onclick={() => removeItem(item.id)}
-                    class="h-8 px-3 rounded-full bg-[#C5543E] text-[#FDFDFC] text-[12px] font-medium cursor-pointer"
+                    class="h-8 px-3 rounded-full bg-[#C5543E] text-[#FDFDFC] text-[12px] font-medium cursor-pointer disabled:opacity-50"
                   >
-                    Confirm
+                    {busyIds.has(item.id) ? 'Deleting...' : 'Confirm'}
                   </button>
                   <button
                     type="button"

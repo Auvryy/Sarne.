@@ -6,8 +6,12 @@
   import {
     adminFetch,
     extractClipboardImage,
+    formatApiError,
     isGifUrl,
     isVideoUrl,
+    safeJson,
+    sanitizeMarkdownAlt,
+    uploadImageFile,
     uploadMediaFile,
   } from '../../lib/adminClient';
   import { openPostcard } from '../../lib/readingList.svelte';
@@ -63,12 +67,15 @@
   };
 
   function handleTopicChange() {
-    if (!storyId && PROJECT_COVERS.includes(coverImage)) {
+    if (!storyId && !coverManuallySelected && PROJECT_COVERS.includes(coverImage)) {
       coverImage = TOPIC_DEFAULT_COVER[topic];
     }
   }
 
   let storyId = $state<string | null>(initialStory?.id || null);
+  let savedSlug = $state(initialStory?.slug || '');
+  let savedStatus = $state<'draft' | 'published'>(initialStory?.status || 'draft');
+  let coverManuallySelected = $state(Boolean(initialStory?.coverImage));
   let title = $state(initialStory?.title || '');
   let titleItalic = $state(initialStory?.titleItalic || '');
   let slug = $state(initialStory?.slug || '');
@@ -165,7 +172,50 @@
     }, 2800);
   }
 
+  function formatPreviewDate(dateStr: string): string {
+    const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return dateStr;
+    const d = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+    if (Number.isNaN(d.getTime())) return dateStr;
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(d);
+  }
+
+  function snapshotState(): string {
+    return JSON.stringify({
+      title,
+      titleItalic,
+      slug,
+      topic,
+      status,
+      publishDate,
+      publishTime,
+      excerpt,
+      bodyMarkdown,
+      coverImage,
+      coverAlt,
+      featured,
+      featuredOrder,
+      postcardLocation,
+      postcardStampLabel,
+      postcardStampPalette,
+      postcardGreeting,
+      postcardNote,
+      postcardSignature,
+    });
+  }
+
+  let savedSnapshot = $state(snapshotState());
+  const isDirty = $derived(snapshotState() !== savedSnapshot);
+
   function buildStoryPayload() {
+    const orderVal = Number.isInteger(featuredOrder)
+      ? Math.min(Math.max(featuredOrder, 1), 10)
+      : 1;
     return {
       slug: slug.trim() || undefined,
       title: title.trim(),
@@ -179,7 +229,7 @@
       coverImage: coverImage.trim(),
       coverAlt: coverAlt.trim() || `Cover image for ${title.trim() || 'story'}`,
       featured,
-      featuredOrder: featured ? featuredOrder : null,
+      featuredOrder: featured ? orderVal : null,
       postcard: {
         location: postcardLocation.trim() || 'Elsewhere',
         stampLabel: (postcardStampLabel.trim() || 'SARNE').toUpperCase().slice(0, 14),
@@ -198,6 +248,14 @@
       error = 'Please enter a story title before saving.';
       return;
     }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(publishDate)) {
+      error = 'Please choose a valid publish date.';
+      return;
+    }
+    if (featured && (!Number.isInteger(featuredOrder) || featuredOrder < 1 || featuredOrder > 10)) {
+      error = 'Featured order must be a whole number from 1 to 10.';
+      return;
+    }
     if (overrideStatus) status = overrideStatus;
     saving = true;
 
@@ -211,14 +269,19 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not save story.');
+      const data = await safeJson<{ story: StoryRecord }>(res);
+      if (!res.ok || !data.story) {
+        throw new Error(formatApiError(res, 'Could not save story', data));
+      }
 
       const saved: StoryRecord = data.story;
       const isNew = !storyId;
       storyId = saved.id;
+      savedSlug = saved.slug;
+      savedStatus = saved.status;
       slug = saved.slug;
       slugManuallyEdited = true;
+      savedSnapshot = snapshotState();
 
       if (isNew && typeof window !== 'undefined') {
         window.history.replaceState({}, '', `/admin/editor/${saved.id}`);
@@ -234,14 +297,21 @@
   async function switchToPreview() {
     mode = 'preview';
     previewLoading = true;
+    error = '';
     try {
       const res = await adminFetch('/api/admin/preview', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ markdown: bodyMarkdown, location: postcardLocation }),
       });
-      const data = await res.json();
-      if (res.ok) previewHtml = data.html;
+      const data = await safeJson<{ html: string }>(res);
+      if (!res.ok || typeof data.html !== 'string') {
+        error = formatApiError(res, 'Preview failed', data);
+        return;
+      }
+      previewHtml = data.html;
+    } catch (err) {
+      error = err instanceof Error ? err.message : 'Could not render preview.';
     } finally {
       previewLoading = false;
     }
@@ -280,16 +350,18 @@
   }
 
   async function handleCoverUpload(file: File) {
+    if (uploadingCover) return;
+    if (file.type.startsWith('video/')) {
+      error = 'Use an image or GIF for the cover photo. Videos go inside the story body.';
+      return;
+    }
     uploadingCover = true;
     error = '';
     try {
-      const uploaded = await uploadMediaFile(file);
-      if (uploaded.kind === 'video') {
-        error = 'Use an image or GIF for the cover photo. Videos go inside the story body.';
-        return;
-      }
+      const uploaded = await uploadImageFile(file);
       media = [uploaded, ...media];
       coverImage = uploaded.url;
+      coverManuallySelected = true;
       if (!coverAlt.trim()) coverAlt = uploaded.originalName.replace(/\.[^.]+$/, '');
       flashMessage('Cover image uploaded.');
     } catch (err) {
@@ -300,38 +372,56 @@
   }
 
   async function handleBodyUploads(files: FileList | File[]) {
-    const list = Array.from(files).filter(
+    if (uploadingBody) return;
+    const all = Array.from(files);
+    const list = all.filter(
       (f) => f.type.startsWith('image/') || f.type.startsWith('video/')
     );
-    if (list.length === 0) return;
+    const skippedCount = all.length - list.length;
+    if (list.length === 0) {
+      error = 'Unsupported file type. Drop JPEG, PNG, GIF, WebP, AVIF, MP4, or WebM files.';
+      return;
+    }
 
     uploadingBody = true;
     error = '';
-    let inserted = 0;
+    const snippets: string[] = [];
+    const failures: string[] = [];
     try {
-      const snippets: string[] = [];
       for (const file of list) {
-        const uploaded = await uploadMediaFile(file);
-        media = [uploaded, ...media];
-        const alt = uploaded.originalName.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
-        snippets.push(`![${alt || (uploaded.kind === 'video' ? 'Demo video' : 'Image')}](${uploaded.url})`);
-        inserted += 1;
+        try {
+          const uploaded = await uploadMediaFile(file);
+          media = [uploaded, ...media];
+          const alt = sanitizeMarkdownAlt(uploaded.originalName);
+          snippets.push(
+            `![${alt || (uploaded.kind === 'video' ? 'Demo video' : 'Image')}](${uploaded.url})`
+          );
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : 'Upload failed';
+          failures.push(`${file.name || 'file'}: ${reason}`);
+        }
       }
       if (snippets.length > 0) {
         insertAtCaret(`\n\n${snippets.join('\n\n')}\n\n`);
+        flashMessage(
+          snippets.length === 1
+            ? 'Media inserted into story.'
+            : `${snippets.length} files inserted into story.`
+        );
       }
-      flashMessage(
-        inserted === 1 ? 'Media inserted into story.' : `${inserted} files inserted into story.`
-      );
-    } catch (err) {
-      error = err instanceof Error ? err.message : 'Media upload failed.';
+      if (failures.length > 0 || skippedCount > 0) {
+        const parts: string[] = [];
+        if (failures.length > 0) parts.push(`Failed: ${failures.join(' · ')}`);
+        if (skippedCount > 0) parts.push(`Skipped ${skippedCount} unsupported file(s).`);
+        error = parts.join(' ');
+      }
     } finally {
       uploadingBody = false;
     }
   }
 
   function onBodyPaste(event: ClipboardEvent) {
-    const file = extractClipboardImage(event);
+    const file = extractClipboardImage(event, { allowVideo: true });
     if (!file) return;
     event.preventDefault();
     void handleBodyUploads([file]);
@@ -340,16 +430,12 @@
   function onBodyDrop(event: DragEvent) {
     const files = event.dataTransfer?.files;
     if (!files || files.length === 0) return;
-    const valid = Array.from(files).filter(
-      (f) => f.type.startsWith('image/') || f.type.startsWith('video/')
-    );
-    if (valid.length === 0) return;
     event.preventDefault();
-    void handleBodyUploads(valid);
+    void handleBodyUploads(files);
   }
 
   function onCoverPaste(event: ClipboardEvent) {
-    const file = extractClipboardImage(event);
+    const file = extractClipboardImage(event, { allowVideo: false });
     if (!file) return;
     event.preventDefault();
     void handleCoverUpload(file);
@@ -357,7 +443,7 @@
 
   function onCoverDrop(event: DragEvent) {
     const file = event.dataTransfer?.files?.[0];
-    if (!file || !file.type.startsWith('image/')) return;
+    if (!file) return;
     event.preventDefault();
     void handleCoverUpload(file);
   }
@@ -370,8 +456,8 @@
       fullTitle: titleItalic ? `${title || 'Untitled Story'} ${titleItalic}` : title || 'Untitled Story',
       topic,
       publishedAt,
-      formattedDate: publishDate,
-      formattedDateTime: `${publishDate} · ${publishTime}`,
+      formattedDate: formatPreviewDate(publishDate),
+      formattedDateTime: `${formatPreviewDate(publishDate)} · ${publishTime}`,
       readTime,
       excerpt,
       coverImage,
@@ -390,11 +476,14 @@
     openPostcard(summary);
   }
 
-  function selectFromLibrary(url: string) {
+  function selectFromLibrary(url: string, label?: string) {
     if (libraryTarget === 'cover') {
       coverImage = url;
+      coverManuallySelected = true;
     } else {
-      insertAtCaret(`\n\n![Image](${url})\n\n`);
+      const cleaned = sanitizeMarkdownAlt(label || url.split('/').pop() || '');
+      const alt = cleaned || (isVideoUrl(url) ? 'Demo video' : 'Image');
+      insertAtCaret(`\n\n![${alt}](${url})\n\n`);
     }
     libraryOpen = false;
   }
@@ -416,14 +505,23 @@
         libraryOpen = false;
       }
     };
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!isDirty) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
   });
 </script>
 
 <div class="min-h-[100dvh] flex flex-col">
-  <!-- Sticky Editor Toolbar -->
-  <div class="sticky top-0 lg:top-0 z-20 bg-[#FDFDFC]/95 backdrop-blur-md border-b border-[#E7E5E4]">
+  <!-- Editor Toolbar (sticky only on desktop so it never hides behind mobile AdminLayout bar) -->
+  <div class="lg:sticky lg:top-0 z-20 bg-[#FDFDFC]/95 backdrop-blur-md border-b border-[#E7E5E4]">
     <div class="max-w-[1160px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
         <a
@@ -469,14 +567,14 @@
           <option value="published">Published</option>
         </select>
 
-        {#if storyId}
+        {#if storyId && savedSlug}
           <a
-            href={`/stories/${slug}${status === 'draft' ? '?preview=1' : ''}`}
+            href={`/stories/${savedSlug}${savedStatus === 'draft' ? '?preview=1' : ''}`}
             target="_blank"
             rel="noopener"
             class="hidden md:inline-flex items-center h-9 px-3.5 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[12px] font-medium text-[#18181B] hover:border-[#18181B]"
           >
-            {status === 'draft' ? 'Open draft ↗' : 'Live ↗'}
+            {savedStatus === 'draft' ? 'Open draft ↗' : 'Live ↗'}
           </a>
         {/if}
 
@@ -576,8 +674,10 @@
                   accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
                   class="hidden"
                   onchange={(e) => {
-                    const f = (e.currentTarget as HTMLInputElement).files?.[0];
+                    const input = e.currentTarget as HTMLInputElement;
+                    const f = input.files?.[0];
                     if (f) void handleCoverUpload(f);
+                    input.value = '';
                   }}
                 />
                 <button
@@ -723,7 +823,7 @@
                 <span class="block italic">{titleItalic}</span>
               {/if}
             </h1>
-            <p class="mt-4 text-[14px] text-[#68686E]">{publishDate} · {publishTime} · {readTime}</p>
+            <p class="mt-4 text-[14px] text-[#68686E]">{formatPreviewDate(publishDate)} · {publishTime} · {readTime}</p>
           </div>
 
           <div class="mt-8 rounded-xl overflow-hidden bg-[#F5F5F4] aspect-[16/10] max-w-[780px] mx-auto">
@@ -962,7 +1062,7 @@
               {#each media.filter((m) => libraryTarget === 'body' || m.kind !== 'video') as item (item.id)}
                 <button
                   type="button"
-                  onclick={() => selectFromLibrary(item.url)}
+                  onclick={() => selectFromLibrary(item.url, item.originalName)}
                   class="group text-left rounded-xl overflow-hidden border border-[#E7E5E4] hover:border-[#18181B] transition-colors cursor-pointer bg-[#FFFFFF]"
                 >
                   <div class="relative aspect-[16/10] bg-[#18181B]">
@@ -990,7 +1090,7 @@
               {#each PROJECT_VIDEOS as url}
                 <button
                   type="button"
-                  onclick={() => selectFromLibrary(url)}
+                  onclick={() => selectFromLibrary(url, url.split('/').pop())}
                   class="text-left rounded-xl overflow-hidden border border-[#E7E5E4] hover:border-[#18181B] transition-colors cursor-pointer bg-[#FFFFFF]"
                 >
                   <div class="relative aspect-[16/10] bg-[#18181B]">

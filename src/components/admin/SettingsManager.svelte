@@ -3,6 +3,8 @@
   import {
     adminFetch,
     extractClipboardImage,
+    formatApiError,
+    safeJson,
     uploadImageFile,
   } from '../../lib/adminClient';
 
@@ -52,8 +54,8 @@
           authorEmail,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not save settings.');
+      const data = await safeJson(res);
+      if (!res.ok) throw new Error(formatApiError(res, 'Could not save settings', data));
       message = 'Settings saved and live on the blog.';
     } catch (err) {
       error = err instanceof Error ? err.message : 'Save failed.';
@@ -63,10 +65,19 @@
   }
 
   async function handleAvatar(file: File) {
+    if (uploading) return;
+    if (file.type.startsWith('video/')) {
+      error = 'Please choose an image file for your avatar, not a video.';
+      return;
+    }
     uploading = true;
     error = '';
     try {
       const uploaded = await uploadImageFile(file);
+      if (uploaded.kind === 'video') {
+        error = 'Please choose an image file for your avatar, not a video.';
+        return;
+      }
       authorAvatar = uploaded.url;
       message = 'Avatar uploaded — click Save changes to publish it.';
     } catch (err) {
@@ -77,7 +88,7 @@
   }
 
   function onPaste(event: ClipboardEvent) {
-    const file = extractClipboardImage(event);
+    const file = extractClipboardImage(event, { allowVideo: false });
     if (!file) return;
     event.preventDefault();
     void handleAvatar(file);
@@ -126,8 +137,10 @@
             accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
             class="hidden"
             onchange={(e) => {
-              const f = (e.currentTarget as HTMLInputElement).files?.[0];
+              const input = e.currentTarget as HTMLInputElement;
+              const f = input.files?.[0];
               if (f) void handleAvatar(f);
+              input.value = '';
             }}
           />
           <button

@@ -12,11 +12,43 @@ export interface UploadedMediaItem {
 }
 
 export function isVideoUrl(url: string): boolean {
-  return /\.(mp4|webm)(\?.*)?$/i.test(url);
+  const pathOnly = url.split(/[?#]/, 1)[0]?.toLowerCase() || '';
+  return pathOnly.endsWith('.mp4') || pathOnly.endsWith('.webm');
 }
 
 export function isGifUrl(url: string): boolean {
-  return /\.gif(\?.*)?$/i.test(url);
+  const pathOnly = url.split(/[?#]/, 1)[0]?.toLowerCase() || '';
+  return pathOnly.endsWith('.gif');
+}
+
+export function sanitizeMarkdownAlt(raw: string): string {
+  return raw
+    .replace(/\.[^.]+$/, '')
+    .replace(/[\[\]\r\n]+/g, ' ')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export async function safeJson<T extends Record<string, unknown> = Record<string, unknown>>(
+  res: Response
+): Promise<Partial<T> & { error?: string }> {
+  try {
+    const parsed = await res.json();
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Partial<T> & { error?: string };
+    }
+    return {};
+  } catch {
+    return {};
+  }
+}
+
+export function formatApiError(res: Response, fallback: string, data?: { error?: string }): string {
+  if (res.status === 401) {
+    return 'Your session expired. Sign in again in a new tab, then retry without losing your work.';
+  }
+  return data?.error || `${fallback} (${res.status})`;
 }
 
 export function getCsrfToken(): string {
@@ -39,28 +71,40 @@ export async function adminFetch(url: string, init: RequestInit = {}): Promise<R
   });
 }
 
-export async function uploadMediaFile(file: File): Promise<UploadedMediaItem> {
+export async function uploadMediaFile(
+  file: File,
+  options?: { imagesOnly?: boolean }
+): Promise<UploadedMediaItem> {
   const form = new FormData();
   form.append('file', file, file.name || 'pasted-media');
-  const res = await adminFetch('/api/admin/upload', {
+  const endpoint = options?.imagesOnly ? '/api/admin/upload?kind=image' : '/api/admin/upload';
+  const res = await adminFetch(endpoint, {
     method: 'POST',
     body: form,
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error || `Upload failed (${res.status})`);
+  const data = await safeJson<{ media: UploadedMediaItem }>(res);
+  if (!res.ok || !data.media) {
+    throw new Error(formatApiError(res, 'Upload failed', data));
   }
-  return data.media as UploadedMediaItem;
+  return data.media;
 }
 
-// Backwards-compatible alias
-export const uploadImageFile = uploadMediaFile;
+export function uploadImageFile(file: File): Promise<UploadedMediaItem> {
+  return uploadMediaFile(file, { imagesOnly: true });
+}
 
-export function extractClipboardImage(event: ClipboardEvent): File | null {
+export function extractClipboardImage(
+  event: ClipboardEvent,
+  options?: { allowVideo?: boolean }
+): File | null {
+  const allowVideo = options?.allowVideo ?? false;
   const items = event.clipboardData?.items;
   if (!items) return null;
   for (const item of items) {
-    if (item.kind === 'file' && (item.type.startsWith('image/') || item.type.startsWith('video/'))) {
+    if (
+      item.kind === 'file' &&
+      (item.type.startsWith('image/') || (allowVideo && item.type.startsWith('video/')))
+    ) {
       const file = item.getAsFile();
       if (file) return file;
     }
