@@ -26,6 +26,9 @@ const {
   ogImage = allStories[0]?.coverImage || '/images/projects/formue-workbench.png',
 } = Astro.props;
 
+const resolvedOgImage = ogImage.startsWith('/')
+  ? new URL(ogImage, Astro.url.origin).href
+  : ogImage;
 const fullTitle =
   title === settings.siteName ? `${settings.siteName} — Personal Editorial Journal` : `${title} · ${settings.siteName}`;
 const isAdminSession = Boolean(Astro.locals.session);
@@ -40,7 +43,7 @@ const isAdminSession = Boolean(Astro.locals.session);
     <meta name="description" content={description} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content={ogImage} />
+    <meta property="og:image" content={resolvedOgImage} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

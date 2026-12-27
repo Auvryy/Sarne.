@@ -73,14 +73,18 @@
 
   {#if shown.length === 0}
     <div class="py-20 text-center">
-      <p class="font-serif text-[26px] text-[#18181B]">No stories in {activeTopic} yet</p>
-      <button
-        type="button"
-        onclick={() => selectTopic('All')}
-        class="mt-4 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] px-5 h-10 text-[14px] font-medium text-[#18181B] hover:border-[#18181B] transition-colors cursor-pointer"
-      >
-        Show all stories
-      </button>
+      <p class="font-serif text-[26px] text-[#18181B]">
+        {activeTopic === 'All' ? 'No published stories yet' : `No stories in ${activeTopic} yet`}
+      </p>
+      {#if activeTopic !== 'All'}
+        <button
+          type="button"
+          onclick={() => selectTopic('All')}
+          class="mt-4 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] px-5 h-10 text-[14px] font-medium text-[#18181B] hover:border-[#18181B] transition-colors cursor-pointer"
+        >
+          Show all stories
+        </button>
+      {/if}
     </div>
   {:else if activeTopic === 'All' && shown.length >= 3}
     <!-- Band 1: Asymmetric 60/40 Split -->
@@ -193,7 +197,11 @@
         {#each pairStories as story, idx (story.slug)}
           <article
             class={`group py-9 sm:py-10 ${
-              idx === 0 ? 'md:pr-8 border-b md:border-b-0 border-[#E7E5E4]' : 'md:pl-8'
+              idx === 0 && pairStories.length > 1
+                ? 'md:pr-8 border-b md:border-b-0 border-[#E7E5E4]'
+                : idx === 0
+                  ? 'md:pr-8'
+                  : 'md:pl-8'
             }`}
           >
             <a href={`/stories/${story.slug}`} class="block rounded-xl overflow-hidden bg-[#F5F5F4] aspect-[16/10]">

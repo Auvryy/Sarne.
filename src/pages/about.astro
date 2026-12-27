@@ -8,8 +8,9 @@ const settings = getSiteSettings();
 const stories = listPublishedSummaries();
 const sampleStory = stories[0];
 
-const isEmail = settings.authorEmail.includes('@') && !settings.authorEmail.startsWith('http');
 const isUrl = /^https?:\/\//i.test(settings.authorEmail);
+const isEmail = !isUrl && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.authorEmail);
+const displayUrlLabel = isUrl ? settings.authorEmail.replace(/^https?:\/\//i, '').replace(/\/$/, '') : settings.authorEmail;
 ---
 
 <BaseLayout title="About" description={`About ${settings.authorName} and the projects shared on ${settings.siteName}.`}>
@@ -83,7 +84,7 @@ const isUrl = /^https?:\/\//i.test(settings.authorEmail);
                 </a>
               ) : isUrl ? (
                 <a href={settings.authorEmail} target="_blank" rel="noopener noreferrer" class="text-[#18181B] underline underline-offset-2 hover:opacity-65 transition-opacity">
-                  github.com/Auvryy
+                  {displayUrlLabel}
                 </a>
               ) : (
                 settings.authorEmail

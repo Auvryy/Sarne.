@@ -1,11 +1,15 @@
 <script lang="ts">
   import { TOPICS, topicToSlug, type Topic } from '../config/site';
   import {
+    OPEN_POSTCARD_EVENT,
+    OPEN_READING_LIST_EVENT,
+    OPEN_SEARCH_EVENT,
     openReadingList,
     openSearch,
     READING_LIST_EVENT,
     readSavedSlugs,
   } from '../lib/readingList.svelte';
+  import { acquireScrollLock } from '../lib/scrollLock';
 
   interface Props {
     currentPath?: string;
@@ -31,9 +35,15 @@
       savedCount = Array.isArray(detail) ? detail.length : readSavedSlugs().length;
     };
 
+    const hasActiveDialog = () =>
+      Boolean(document.querySelector('[role="dialog"][aria-modal="true"]'));
+
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
+        if (hasActiveDialog()) return;
+        mobileMenuOpen = false;
+        topicsOpen = false;
         openSearch();
       } else if (
         event.key === '/' &&
@@ -41,6 +51,7 @@
         !event.ctrlKey &&
         !event.altKey
       ) {
+        if (hasActiveDialog()) return;
         const target = event.target as HTMLElement | null;
         const tag = target?.tagName?.toLowerCase();
         if (
@@ -50,12 +61,19 @@
           !target?.isContentEditable
         ) {
           event.preventDefault();
+          mobileMenuOpen = false;
+          topicsOpen = false;
           openSearch();
         }
       } else if (event.key === 'Escape') {
         topicsOpen = false;
         mobileMenuOpen = false;
       }
+    };
+
+    const closeMenus = () => {
+      topicsOpen = false;
+      mobileMenuOpen = false;
     };
 
     const onDocClick = (event: MouseEvent) => {
@@ -65,16 +83,27 @@
     };
 
     window.addEventListener(READING_LIST_EVENT, sync);
+    window.addEventListener(OPEN_SEARCH_EVENT, closeMenus);
+    window.addEventListener(OPEN_READING_LIST_EVENT, closeMenus);
+    window.addEventListener(OPEN_POSTCARD_EVENT, closeMenus);
     window.addEventListener('storage', sync);
     window.addEventListener('keydown', onKeyDown);
     document.addEventListener('click', onDocClick);
 
     return () => {
       window.removeEventListener(READING_LIST_EVENT, sync);
+      window.removeEventListener(OPEN_SEARCH_EVENT, closeMenus);
+      window.removeEventListener(OPEN_READING_LIST_EVENT, closeMenus);
+      window.removeEventListener(OPEN_POSTCARD_EVENT, closeMenus);
       window.removeEventListener('storage', sync);
       window.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('click', onDocClick);
     };
+  });
+
+  $effect(() => {
+    if (!mobileMenuOpen) return;
+    return acquireScrollLock();
   });
 </script>
 
@@ -225,7 +254,7 @@
 
 <!-- Mobile navigation drawer -->
 {#if mobileMenuOpen}
-  <div class="md:hidden fixed inset-x-0 top-[76px] bottom-0 z-50 bg-[#FDFDFC] border-t border-[#E7E5E4] overflow-y-auto px-5 py-6">
+  <div class="md:hidden fixed inset-x-0 top-[76px] sm:top-[84px] bottom-0 z-50 bg-[#FDFDFC] border-t border-[#E7E5E4] overflow-y-auto px-5 py-6">
     <div class="flex flex-col gap-1">
       <a
         href="/"

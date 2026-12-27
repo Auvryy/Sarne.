@@ -12,7 +12,12 @@ interface Props {
 const { currentPath = '/', topicCounts, siteName = SITE.name } = Astro.props;
 ---
 
-<header class="sticky top-0 z-30 bg-[#FDFDFC]/92 backdrop-blur-md">
+<header class="sticky top-0 z-30">
+  <!-- Separate backdrop layer so <header> never creates a backdrop-filter containing block for fixed mobile drawer -->
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 -z-10 bg-[#FDFDFC]/92 backdrop-blur-md pointer-events-none"
+  ></div>
   <div class="max-w-[1160px] mx-auto px-5 sm:px-8 h-[76px] sm:h-[84px] grid grid-cols-[auto_1fr] md:grid-cols-[1fr_auto_1fr] items-center gap-4">
     <a
       href="/"

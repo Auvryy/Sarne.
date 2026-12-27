@@ -7,11 +7,29 @@ import { listMedia } from '../../../lib/server/uploads';
 const id = Astro.params.id || '';
 const story = getStoryById(id);
 if (!story) {
-  return new Response('Story not found', { status: 404 });
+  Astro.response.status = 404;
 }
-const mediaItems = listMedia();
+const mediaItems = story ? listMedia() : [];
 ---
 
-<AdminLayout title={`Edit: ${story.title}`} activeNav="editor">
-  <StoryEditor client:load initialStory={story} mediaItems={mediaItems} />
-</AdminLayout>
+{!story ? (
+  <AdminLayout title="Story not found" activeNav="stories">
+    <div class="max-w-[560px] mx-auto py-20 text-center">
+      <p class="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#68686E]">404</p>
+      <h1 class="mt-3 font-serif text-[36px] text-[#18181B]">Story not found</h1>
+      <p class="mt-2 text-[14px] text-[#68686E]">
+        This story may have been deleted or the link is invalid.
+      </p>
+      <a
+        href="/admin"
+        class="mt-6 inline-flex items-center justify-center rounded-full bg-[#18181B] text-[#FDFDFC] px-5 h-10 text-[14px] font-medium hover:opacity-88 transition-opacity"
+      >
+        ← Back to stories
+      </a>
+    </div>
+  </AdminLayout>
+) : (
+  <AdminLayout title={`Edit: ${story.title}`} activeNav="editor">
+    <StoryEditor client:load initialStory={story} mediaItems={mediaItems} />
+  </AdminLayout>
+)}

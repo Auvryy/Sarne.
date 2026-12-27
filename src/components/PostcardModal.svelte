@@ -3,6 +3,7 @@
   import BrandMark from './BrandMark.svelte';
   import { buildPostmarkSvg, buildStampSvg, svgToDataUrl } from '../lib/stamps';
   import { exportPostcardPng } from '../lib/postcardCanvas';
+  import { acquireScrollLock } from '../lib/scrollLock';
 
   interface Props {
     story: StorySummary;
@@ -14,6 +15,7 @@
   let flipped = $state(false);
   let downloading = $state(false);
   let downloaded = $state(false);
+  let downloadError = $state('');
 
   const stampUrl = $derived(
     svgToDataUrl(buildStampSvg(story.postcard.stampLabel, story.postcard.stampPalette))
@@ -24,12 +26,14 @@
     if (downloading) return;
     downloading = true;
     downloaded = false;
+    downloadError = '';
     try {
       await exportPostcardPng(story, flipped ? 'photo' : 'message');
       downloaded = true;
       window.setTimeout(() => (downloaded = false), 2200);
     } catch (err) {
       console.error('Failed to export postcard PNG:', err);
+      downloadError = 'Could not save PNG. Check the cover image and try again.';
     } finally {
       downloading = false;
     }
@@ -37,20 +41,33 @@
 
   $effect(() => {
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onclose();
+      if (event.key === 'Escape') {
+        onclose();
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.key === ' ' || event.key.toLowerCase() === 'f') {
-        if (document.activeElement?.tagName !== 'BUTTON') {
-          event.preventDefault();
-          flipped = !flipped;
+        const active = (document.activeElement || event.target) as HTMLElement | null;
+        const tag = active?.tagName?.toUpperCase();
+        if (
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          tag === 'BUTTON' ||
+          tag === 'A' ||
+          active?.isContentEditable
+        ) {
+          return;
         }
+        event.preventDefault();
+        flipped = !flipped;
       }
     };
 
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseScroll = acquireScrollLock();
     window.addEventListener('keydown', handleKey);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      releaseScroll();
       window.removeEventListener('keydown', handleKey);
     };
   });
@@ -212,6 +229,12 @@
         </span>
       </button>
     </div>
+
+    {#if downloadError}
+      <p role="alert" class="text-[13px] text-[#FCA5A5] order-3 sm:order-none w-full sm:w-auto text-center">
+        {downloadError}
+      </p>
+    {/if}
 
     <button
       type="button"

@@ -18,19 +18,21 @@ const allowDraftPreview = isAdmin && Astro.url.searchParams.get('preview') === '
 
 const record = getStoryBySlug(slug, { includeDrafts: allowDraftPreview });
 if (!record) {
-  return new Response('Story not found', { status: 404 });
+  Astro.response.status = 404;
 }
 
-const story = toPublicSummary(record);
+const story = record ? toPublicSummary(record) : null;
 const settings = getSiteSettings();
-const safeHtml = renderSafeMarkdown(record.bodyMarkdown, record.postcard.location);
-const isDraft = record.status === 'draft';
-const safeStoryJson = JSON.stringify(story)
-  .replaceAll('<', '\\u003c')
-  .replaceAll('>', '\\u003e')
-  .replaceAll('&', '\\u0026')
-  .replaceAll('\u2028', '\\u2028')
-  .replaceAll('\u2029', '\\u2029');
+const safeHtml = record ? renderSafeMarkdown(record.bodyMarkdown, record.postcard.location) : '';
+const isDraft = record?.status === 'draft';
+const safeStoryJson = story
+  ? JSON.stringify(story)
+      .replaceAll('<', '\\u003c')
+      .replaceAll('>', '\\u003e')
+      .replaceAll('&', '\\u0026')
+      .replaceAll('\u2028', '\\u2028')
+      .replaceAll('\u2029', '\\u2029')
+  : '';
 
 if (isDraft) {
   Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -38,11 +40,40 @@ if (isDraft) {
   Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
 }
 
-const related = listPublishedSummaries()
-  .filter((s) => s.slug !== story.slug)
-  .slice(0, 3);
+const related = story
+  ? listPublishedSummaries()
+      .filter((s) => s.slug !== story.slug)
+      .slice(0, 3)
+  : [];
 ---
 
+{!record || !story ? (
+  <BaseLayout title="Story not found" description="This story could not be found.">
+    <section class="max-w-[760px] mx-auto px-5 sm:px-8 py-24 sm:py-32 text-center">
+      <p class="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#68686E]">404</p>
+      <h1 class="mt-4 font-serif text-[44px] sm:text-[58px] font-normal leading-[1.06] tracking-[-0.03em] text-[#18181B]">
+        Story <span class="italic">not found.</span>
+      </h1>
+      <p class="mt-5 text-[16px] leading-[1.65] text-[#52525B] max-w-[46ch] mx-auto">
+        This story may have been moved, renamed, or saved as a draft.
+      </p>
+      <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
+        <a
+          href="/"
+          class="inline-flex items-center justify-center rounded-full bg-[#18181B] text-[#FDFDFC] px-6 h-11 text-[14px] font-medium hover:opacity-88 transition-opacity"
+        >
+          Back to stories
+        </a>
+        <a
+          href="/topics"
+          class="inline-flex items-center justify-center rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[#18181B] px-6 h-11 text-[14px] font-medium hover:border-[#18181B] transition-colors"
+        >
+          Browse topics
+        </a>
+      </div>
+    </section>
+  </BaseLayout>
+) : (
 <BaseLayout title={story.fullTitle} description={story.excerpt} ogImage={story.coverImage}>
   <ArticleRail client:load slug={story.slug} title={story.fullTitle} />
 
@@ -232,6 +263,7 @@ const related = listPublishedSummaries()
     }
   </script>
 </BaseLayout>
+)}
 
 <style>
   @media (max-width: 1279px) {

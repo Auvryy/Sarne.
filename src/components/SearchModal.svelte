@@ -2,6 +2,7 @@
   import { TOPICS, topicToSlug } from '../config/site';
   import type { StorySummary } from '../lib/stories';
   import { OPEN_SEARCH_EVENT } from '../lib/readingList.svelte';
+  import { acquireScrollLock } from '../lib/scrollLock';
 
   interface SearchResult extends StorySummary {
     snippet?: string;
@@ -40,8 +41,8 @@
   $effect(() => {
     if (!open) return;
     const q = query.trim();
+    remoteResults = null;
     if (!q) {
-      remoteResults = null;
       searching = false;
       return;
     }
@@ -95,7 +96,11 @@
         if (displayedResults.length > 0) {
           activeIndex = (activeIndex - 1 + displayedResults.length) % displayedResults.length;
         }
-      } else if (event.key === 'Enter' && displayedResults[activeIndex]) {
+      } else if (
+        event.key === 'Enter' &&
+        document.activeElement === inputEl &&
+        displayedResults[activeIndex]
+      ) {
         event.preventDefault();
         window.location.href = `/stories/${displayedResults[activeIndex].slug}`;
       }
@@ -115,11 +120,14 @@
   });
 
   $effect(() => {
-    if (typeof document === 'undefined') return;
-    document.body.style.overflow = open ? 'hidden' : '';
-    return () => {
-      document.body.style.overflow = '';
-    };
+    const len = displayedResults.length;
+    if (len === 0) activeIndex = 0;
+    else if (activeIndex >= len) activeIndex = len - 1;
+  });
+
+  $effect(() => {
+    if (!open) return;
+    return acquireScrollLock();
   });
 
   function clearQuery() {

@@ -15,25 +15,70 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
+function truncateToWidth(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string {
+  const clean = text.trim();
+  if (!clean || ctx.measureText(clean).width <= maxWidth) return clean;
+  let result = clean;
+  while (result.length > 1 && ctx.measureText(`${result}…`).width > maxWidth) {
+    result = result.slice(0, -1);
+  }
+  return `${result.trimEnd()}…`;
+}
+
 function wrapText(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number
 ): string[] {
-  const words = text.split(/\s+/);
   const lines: string[] = [];
-  let current = '';
+  const paragraphs = text.split(/\r?\n/);
 
-  for (const word of words) {
-    const test = current ? `${current} ${word}` : word;
-    if (ctx.measureText(test).width > maxWidth && current) {
-      lines.push(current);
-      current = word;
-    } else {
-      current = test;
+  for (const para of paragraphs) {
+    const trimmed = para.trim();
+    if (!trimmed) {
+      if (lines.length > 0 && lines[lines.length - 1] !== '') lines.push('');
+      continue;
     }
+
+    const words = trimmed.split(/\s+/);
+    let current = '';
+
+    const pushLongToken = (token: string) => {
+      let chunk = '';
+      for (const ch of token) {
+        const next = chunk + ch;
+        if (ctx.measureText(next).width > maxWidth && chunk) {
+          lines.push(chunk);
+          chunk = ch;
+        } else {
+          chunk = next;
+        }
+      }
+      current = chunk;
+    };
+
+    for (const word of words) {
+      const test = current ? `${current} ${word}` : word;
+      if (ctx.measureText(test).width <= maxWidth) {
+        current = test;
+        continue;
+      }
+      if (current) {
+        lines.push(current);
+        current = '';
+      }
+      if (ctx.measureText(word).width > maxWidth) {
+        pushLongToken(word);
+      } else {
+        current = word;
+      }
+    }
+    if (current) lines.push(current);
   }
-  if (current) lines.push(current);
   return lines;
 }
 
@@ -121,21 +166,36 @@ export async function exportPostcardPng(
     ctx.fillText('Sarne', 184, 162);
 
     // Greeting + Note
+    const colMaxW = midX - 108 - 76;
     ctx.fillStyle = '#1E2E42';
     ctx.font = 'italic 48px Newsreader, Georgia, serif';
-    ctx.fillText(story.postcard.greeting, 108, 290);
+    ctx.fillText(truncateToWidth(ctx, story.postcard.greeting, colMaxW), 108, 290, colMaxW);
 
-    const noteLines = wrapText(ctx, story.postcard.note, 680);
+    const maxLines = 8;
+    const allNoteLines = wrapText(ctx, story.postcard.note, colMaxW);
+    const noteLines = allNoteLines.slice(0, maxLines);
+    if (allNoteLines.length > maxLines && noteLines.length > 0) {
+      noteLines[noteLines.length - 1] = truncateToWidth(
+        ctx,
+        `${noteLines[noteLines.length - 1]}…`,
+        colMaxW
+      );
+    }
     let y = 382;
-    for (const line of noteLines.slice(0, 8)) {
-      ctx.fillText(line, 108, y);
-      y += 68;
+    for (const line of noteLines) {
+      if (line) ctx.fillText(line, 108, y, colMaxW);
+      y += line ? 66 : 34;
     }
 
     // Signature
     ctx.font = 'italic 54px Newsreader, Georgia, serif';
     ctx.textAlign = 'right';
-    ctx.fillText(story.postcard.signature, midX - 88, Math.min(y + 62, HEIGHT - 140));
+    ctx.fillText(
+      truncateToWidth(ctx, story.postcard.signature, colMaxW),
+      midX - 88,
+      Math.min(y + 52, HEIGHT - 126),
+      colMaxW
+    );
     ctx.textAlign = 'left';
 
     // Stamp + postmark on right
@@ -170,7 +230,8 @@ export async function exportPostcardPng(
 
     ctx.fillStyle = '#1E2E42';
     ctx.font = 'italic 50px Newsreader, Georgia, serif';
-    ctx.fillText(story.postcard.location, rx, 738);
+    const rightMaxW = lineEnd - rx;
+    ctx.fillText(truncateToWidth(ctx, story.postcard.location, rightMaxW), rx, 738, rightMaxW);
     ctx.strokeStyle = '#CFC7B8';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -190,6 +251,9 @@ export async function exportPostcardPng(
     const frameW = WIDTH - pad * 2;
     const frameH = HEIGHT - pad * 2 - 86;
     const img = await loadImage(story.coverImage);
+    if (img.naturalWidth <= 0 || img.naturalHeight <= 0) {
+      throw new Error('Cover image could not be decoded.');
+    }
 
     // Object-cover math
     const imgRatio = img.naturalWidth / img.naturalHeight;
@@ -208,15 +272,23 @@ export async function exportPostcardPng(
     ctx.drawImage(img, sx, sy, sw, sh, pad, pad, frameW, frameH);
 
     // Bottom caption strip
-    ctx.fillStyle = '#18181B';
-    ctx.font = 'italic 36px Newsreader, Georgia, serif';
-    ctx.fillText(story.fullTitle, pad, HEIGHT - 50);
-
     ctx.fillStyle = '#68686E';
     ctx.font = '500 22px Inter, system-ui, sans-serif';
+    const rightTagMaxW = 460;
+    const rightTag = truncateToWidth(
+      ctx,
+      `${story.postcard.location.toUpperCase()} · SARNE`,
+      rightTagMaxW
+    );
+    const rightTagW = ctx.measureText(rightTag).width;
     ctx.textAlign = 'right';
-    ctx.fillText(`${story.postcard.location.toUpperCase()} · SARNE`, WIDTH - pad, HEIGHT - 52);
+    ctx.fillText(rightTag, WIDTH - pad, HEIGHT - 52, rightTagMaxW);
     ctx.textAlign = 'left';
+
+    const titleMaxW = Math.max(200, frameW - rightTagW - 48);
+    ctx.fillStyle = '#18181B';
+    ctx.font = 'italic 36px Newsreader, Georgia, serif';
+    ctx.fillText(truncateToWidth(ctx, story.fullTitle, titleMaxW), pad, HEIGHT - 50, titleMaxW);
   }
 
   const blob = await new Promise<Blob | null>((resolve) =>

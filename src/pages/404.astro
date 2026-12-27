@@ -1,0 +1,29 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Page not found" description="The page you were looking for could not be found.">
+  <section class="max-w-[760px] mx-auto px-5 sm:px-8 py-24 sm:py-32 text-center">
+    <p class="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#68686E]">404</p>
+    <h1 class="mt-4 font-serif text-[44px] sm:text-[58px] font-normal leading-[1.06] tracking-[-0.03em] text-[#18181B]">
+      This page is <span class="italic">not here.</span>
+    </h1>
+    <p class="mt-5 text-[16px] leading-[1.65] text-[#52525B] max-w-[46ch] mx-auto">
+      It may have been moved, renamed, or unpublished. You can head back home or browse by topic.
+    </p>
+    <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
+      <a
+        href="/"
+        class="inline-flex items-center justify-center rounded-full bg-[#18181B] text-[#FDFDFC] px-6 h-11 text-[14px] font-medium hover:opacity-88 transition-opacity"
+      >
+        Back to stories
+      </a>
+      <a
+        href="/topics"
+        class="inline-flex items-center justify-center rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[#18181B] px-6 h-11 text-[14px] font-medium hover:border-[#18181B] transition-colors"
+      >
+        Browse topics
+      </a>
+    </div>
+  </section>
+</BaseLayout>

@@ -26,10 +26,10 @@
   type="button"
   onclick={handleOpen}
   aria-label={`Open postcard from ${story.postcard.location}`}
-  class={`group absolute z-20 cursor-pointer focus:outline-none ${
+  class={`group absolute z-20 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 ${
     size === 'hero'
-      ? 'top-5 right-5 sm:top-7 sm:right-7'
-      : 'top-4 right-4 sm:top-6 sm:right-6'
+      ? 'top-5 right-5 sm:top-7 sm:right-7 focus-visible:outline-[#FDFDFC]'
+      : 'top-4 right-4 sm:top-6 sm:right-6 focus-visible:outline-[#18181B]'
   }`}
 >
   <span class="relative block">

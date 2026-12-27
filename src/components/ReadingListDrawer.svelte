@@ -6,7 +6,9 @@
     READING_LIST_EVENT,
     readSavedSlugs,
     removeSavedSlug,
+    writeSavedSlugs,
   } from '../lib/readingList.svelte';
+  import { acquireScrollLock } from '../lib/scrollLock';
 
   interface Props {
     stories: StorySummary[];
@@ -23,8 +25,17 @@
       .filter((s): s is StorySummary => Boolean(s))
   );
 
+  function pruneOrphanedSlugs(raw: string[]): string[] {
+    const valid = new Set(stories.map((s) => s.slug));
+    const pruned = raw.filter((slug) => valid.has(slug));
+    if (pruned.length !== raw.length) {
+      writeSavedSlugs(pruned);
+    }
+    return pruned;
+  }
+
   $effect(() => {
-    savedSlugs = readSavedSlugs();
+    savedSlugs = pruneOrphanedSlugs(readSavedSlugs());
 
     const sync = (event: Event) => {
       const detail = (event as CustomEvent<string[]>).detail;
@@ -32,7 +43,7 @@
     };
 
     const handleOpen = () => {
-      savedSlugs = readSavedSlugs();
+      savedSlugs = pruneOrphanedSlugs(readSavedSlugs());
       open = true;
     };
 
@@ -54,11 +65,8 @@
   });
 
   $effect(() => {
-    if (typeof document === 'undefined') return;
-    document.body.style.overflow = open ? 'hidden' : '';
-    return () => {
-      document.body.style.overflow = '';
-    };
+    if (!open) return;
+    return acquireScrollLock();
   });
 </script>
 

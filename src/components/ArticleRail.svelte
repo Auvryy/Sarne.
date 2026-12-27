@@ -10,6 +10,7 @@
 
   let progress = $state(0);
   let copied = $state(false);
+  let copyTimer: number | undefined;
 
   const radius = 19;
   const circumference = 2 * Math.PI * radius;
@@ -34,6 +35,10 @@
     return () => {
       window.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
+      if (copyTimer !== undefined) {
+        window.clearTimeout(copyTimer);
+        copyTimer = undefined;
+      }
     };
   });
 
@@ -67,7 +72,11 @@
 
     if (ok) {
       copied = true;
-      window.setTimeout(() => (copied = false), 2000);
+      if (copyTimer !== undefined) window.clearTimeout(copyTimer);
+      copyTimer = window.setTimeout(() => {
+        copied = false;
+        copyTimer = undefined;
+      }, 2000);
     }
   }
 </script>

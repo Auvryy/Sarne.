@@ -16,5 +16,7 @@
 </script>
 
 {#if activeStory}
-  <PostcardModal story={activeStory} onclose={() => (activeStory = null)} />
+  {#key activeStory.slug}
+    <PostcardModal story={activeStory} onclose={() => (activeStory = null)} />
+  {/key}
 {/if}
