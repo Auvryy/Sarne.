@@ -1,9 +1,10 @@
 import type { APIRoute } from 'astro';
-import { createSession, verifyAdminPassword } from '../../../lib/server/auth';
+import { createSession, revokeSession, verifyAdminPassword } from '../../../lib/server/auth';
 import { getAdminConfig } from '../../../lib/server/env';
 import {
   checkLoginRateLimit,
   getClientIp,
+  readJsonBody,
   recordAuditLog,
   recordLoginAttempt,
   verifySameOrigin,
@@ -20,7 +21,7 @@ function json(body: unknown, status = 200, extraHeaders?: HeadersInit): Response
   });
 }
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, locals }) => {
   const ip = getClientIp(request);
 
   if (!verifySameOrigin(request)) {
@@ -49,20 +50,18 @@ export const POST: APIRoute = async ({ request }) => {
     );
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return json({ error: 'Invalid request body.' }, 400);
+  const rawBody = await readJsonBody(request, 4096);
+  if (!rawBody.ok) {
+    return json({ error: rawBody.error }, rawBody.status);
   }
 
-  const parsed = loginInputSchema.safeParse(body);
+  const parsed = loginInputSchema.safeParse(rawBody.data);
   if (!parsed.success) {
     return json({ error: 'Please enter both username and password.' }, 400);
   }
 
   const { username, password } = parsed.data;
-  const ok = verifyAdminPassword(username, password);
+  const ok = await verifyAdminPassword(username, password);
   recordLoginAttempt(ip, username, ok);
 
   if (!ok) {
@@ -87,6 +86,9 @@ export const POST: APIRoute = async ({ request }) => {
     );
   }
 
+  if (locals.session) {
+    revokeSession(locals.session.id);
+  }
   const userAgent = request.headers.get('user-agent') || 'Unknown browser';
   const { session, cookieHeader } = createSession(username, ip, userAgent, request);
   recordAuditLog('login.success', session.username, ip, 'Session created');

@@ -28,8 +28,11 @@ function parseArgs(argv) {
       out.username = argv[i + 1];
       i += 1;
     } else if (arg === '--password' && argv[i + 1]) {
+      console.warn('Warning: --password may expose your password in shell history/process list. Prefer --password-stdin or interactive prompt.');
       out.password = argv[i + 1];
       i += 1;
+    } else if (arg === '--password-stdin') {
+      out.passwordStdin = true;
     } else if (arg === '--env-file' && argv[i + 1]) {
       out.envFile = argv[i + 1];
       i += 1;
@@ -44,6 +47,20 @@ function parseArgs(argv) {
 
 function ask(rl, promptText) {
   return new Promise((resolve) => rl.question(promptText, resolve));
+}
+
+function readStdinText() {
+  return new Promise((resolve) => {
+    let data = '';
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (chunk) => {
+      data += chunk;
+    });
+    process.stdin.on('end', () => {
+      resolve(data.replace(/\r?\n$/, ''));
+    });
+    process.stdin.resume();
+  });
 }
 
 function askHidden(promptText) {
@@ -65,26 +82,45 @@ function askHidden(promptText) {
     stdin.setEncoding('utf8');
 
     let buffer = '';
-    const onData = (ch) => {
-      const str = String(ch);
-      if (str === '\r' || str === '\n' || str === '\u0004') {
-        stdin.setRawMode(prevRaw);
-        stdin.pause();
-        stdin.removeListener('data', onData);
-        process.stdout.write('\n');
-        resolve(buffer);
-      } else if (str === '\u0003') {
-        stdin.setRawMode(prevRaw);
-        process.stdout.write('\n');
-        process.exit(130);
-      } else if (str === '\u007f' || str === '\b') {
-        if (buffer.length > 0) {
-          buffer = buffer.slice(0, -1);
-          process.stdout.write('\b \b');
+    let inEscape = false;
+    const cleanup = () => {
+      stdin.setRawMode(prevRaw);
+      stdin.pause();
+      stdin.removeListener('data', onData);
+    };
+    const onData = (chunk) => {
+      const str = String(chunk);
+      for (const ch of str) {
+        if (inEscape) {
+          if (/[A-Za-z~]/.test(ch)) inEscape = false;
+          continue;
         }
-      } else {
-        buffer += str;
-        process.stdout.write('*');
+        if (ch === '\u001b') {
+          inEscape = true;
+          continue;
+        }
+        if (ch === '\r' || ch === '\n' || ch === '\u0004') {
+          cleanup();
+          process.stdout.write('\n');
+          resolve(buffer);
+          return;
+        }
+        if (ch === '\u0003') {
+          cleanup();
+          process.stdout.write('\n');
+          process.exit(130);
+        }
+        if (ch === '\u007f' || ch === '\b') {
+          if (buffer.length > 0) {
+            buffer = buffer.slice(0, -1);
+            process.stdout.write('\b \b');
+          }
+          continue;
+        }
+        if (ch >= ' ') {
+          buffer += ch;
+          process.stdout.write('*');
+        }
       }
     };
     stdin.on('data', onData);
@@ -123,6 +159,10 @@ async function main() {
 
   let username = args.username?.trim();
   let password = args.password;
+
+  if (!password && args.passwordStdin) {
+    password = await readStdinText();
+  }
 
   if (!username || !password) {
     console.log('\nSarne Admin Studio Setup\n------------------------');
@@ -163,15 +203,20 @@ async function main() {
     SESSION_SECRET: sessionSecret,
   };
 
-  if (!existing.includes('HOST=')) updates.HOST = '127.0.0.1';
-  if (!existing.includes('PORT=')) updates.PORT = '4321';
-  if (!existing.includes('NODE_ENV=')) updates.NODE_ENV = args.nodeEnv || 'development';
-  if (!existing.includes('TRUST_PROXY=')) updates.TRUST_PROXY = args.trustProxy || 'false';
-  if (!existing.includes('DATA_DIR=')) updates.DATA_DIR = './data';
+  const hasActiveKey = (key) => new RegExp(`^[ \\t]*${key}=`, 'm').test(existing);
+  if (!hasActiveKey('HOST')) updates.HOST = '127.0.0.1';
+  if (!hasActiveKey('PORT')) updates.PORT = '4321';
+  if (args.nodeEnv) updates.NODE_ENV = args.nodeEnv;
+  else if (!hasActiveKey('NODE_ENV')) updates.NODE_ENV = 'development';
+  if (args.trustProxy) updates.TRUST_PROXY = args.trustProxy;
+  else if (!hasActiveKey('TRUST_PROXY')) updates.TRUST_PROXY = 'false';
+  if (!hasActiveKey('DATA_DIR')) updates.DATA_DIR = './data';
 
   fs.mkdirSync(path.dirname(envPath), { recursive: true });
-  fs.writeFileSync(envPath, upsertEnv(existing, updates), { mode: 0o600 });
-  fs.chmodSync(envPath, 0o600);
+  const tmpPath = `${envPath}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
+  fs.writeFileSync(tmpPath, upsertEnv(existing, updates), { mode: 0o600 });
+  fs.chmodSync(tmpPath, 0o600);
+  fs.renameSync(tmpPath, envPath);
 
   console.log(`\n✓ Saved hardened credentials to ${path.basename(envPath)} (mode 0600).`);
   console.log(`  Admin username: ${username}`);

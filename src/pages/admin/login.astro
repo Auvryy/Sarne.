@@ -9,7 +9,20 @@ if (Astro.locals.session) {
 }
 
 const config = getAdminConfig();
-const nextUrl = Astro.url.searchParams.get('next') || '/admin';
+const rawNext = Astro.url.searchParams.get('next') || '/admin';
+let nextUrl = '/admin';
+try {
+  const parsed = new URL(rawNext, 'https://local.invalid');
+  if (
+    parsed.origin === 'https://local.invalid' &&
+    (parsed.pathname === '/admin' || parsed.pathname.startsWith('/admin/')) &&
+    !parsed.pathname.startsWith('/admin/login')
+  ) {
+    nextUrl = `${parsed.pathname}${parsed.search}`;
+  }
+} catch {
+  nextUrl = '/admin';
+}
 ---
 
 <!doctype html>

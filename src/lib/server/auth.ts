@@ -4,7 +4,9 @@ import { getAdminConfig, isProduction } from './env';
 import { isHttpsRequest } from './security';
 
 const SESSION_COOKIE_NAME = 'sarne_session';
-const SESSION_TTL_SECONDS = 12 * 60 * 60; // 12 hours
+const SESSION_TTL_SECONDS = 12 * 60 * 60; // 12 hours absolute
+const SESSION_IDLE_TIMEOUT_MS = 4 * 60 * 60 * 1000; // 4 hours idle
+const SESSION_LAST_SEEN_TOUCH_MS = 60 * 1000; // throttle DB writes to 1/min
 const SCRYPT_N = 16384;
 const SCRYPT_R = 8;
 const SCRYPT_P = 1;
@@ -32,37 +34,66 @@ function signToken(token: string, secret: string): string {
 }
 
 function parseCookies(header: string | null): Record<string, string> {
-  if (!header) return {};
-  const cookies: Record<string, string> = {};
+  const cookies: Record<string, string> = Object.create(null);
+  if (!header) return cookies;
   for (const part of header.split(';')) {
     const idx = part.indexOf('=');
     if (idx <= 0) continue;
     const key = part.slice(0, idx).trim();
+    if (!key || Object.prototype.hasOwnProperty.call(cookies, key)) continue;
     const val = part.slice(idx + 1).trim();
-    cookies[key] = decodeURIComponent(val);
+    try {
+      cookies[key] = decodeURIComponent(val);
+    } catch {
+      cookies[key] = val;
+    }
   }
   return cookies;
 }
 
-export function verifyAdminPassword(username: string, password: string): boolean {
-  const config = getAdminConfig();
-  if (!config.configured) return false;
+export function hasSessionCookie(request: Request): boolean {
+  const cookies = parseCookies(request.headers.get('cookie'));
+  return Boolean(cookies[SESSION_COOKIE_NAME]);
+}
 
-  const userBuf = Buffer.from(username.trim(), 'utf8');
-  const expectedUserBuf = Buffer.from(config.username, 'utf8');
-  const userMatches =
-    userBuf.length === expectedUserBuf.length && crypto.timingSafeEqual(userBuf, expectedUserBuf);
+function scryptAsync(password: string, salt: string): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    crypto.scrypt(
+      password,
+      salt,
+      SCRYPT_KEYLEN,
+      { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P },
+      (err, derivedKey) => {
+        if (err) reject(err);
+        else resolve(derivedKey);
+      }
+    );
+  });
+}
+
+function sha256Buffer(value: string): Buffer {
+  return crypto.createHash('sha256').update(value, 'utf8').digest();
+}
+
+export async function verifyAdminPassword(username: string, password: string): Promise<boolean> {
+  const config = getAdminConfig();
+  if (!config.configured) {
+    await scryptAsync(password, DUMMY_SALT);
+    return false;
+  }
+
+  // Compare fixed-size SHA-256 digests so username length never leaks via timing.
+  const userMatches = crypto.timingSafeEqual(
+    sha256Buffer(username.trim().toLowerCase()),
+    sha256Buffer(config.username.trim().toLowerCase())
+  );
 
   const parts = config.passwordHash.split('$');
   const salt = parts[1] || DUMMY_SALT;
   const expectedHex = parts[2] || DUMMY_HASH;
 
-  // Always run scrypt so invalid usernames take the same time as invalid passwords.
-  const derived = crypto.scryptSync(password, salt, SCRYPT_KEYLEN, {
-    N: SCRYPT_N,
-    r: SCRYPT_R,
-    p: SCRYPT_P,
-  });
+  // Always run scrypt on libuv threadpool so invalid usernames match invalid password timing.
+  const derived = await scryptAsync(password, salt);
   const expectedBuf = Buffer.from(expectedHex, 'hex');
   const hashMatches =
     derived.length === expectedBuf.length && crypto.timingSafeEqual(derived, expectedBuf);
@@ -173,13 +204,24 @@ export function getSessionFromRequest(request: Request): SessionInfo | null {
   if (!row) return null;
 
   const now = new Date();
-  if (new Date(row.expires_at).getTime() <= now.getTime()) {
+  const nowMs = now.getTime();
+  const expiresMs = new Date(row.expires_at).getTime();
+  const lastSeenMs = new Date(row.last_seen_at).getTime();
+
+  if (
+    !Number.isFinite(expiresMs) ||
+    expiresMs <= nowMs ||
+    (Number.isFinite(lastSeenMs) && nowMs - lastSeenMs > SESSION_IDLE_TIMEOUT_MS)
+  ) {
     db.prepare('DELETE FROM sessions WHERE id = ?').run(sessionId);
     return null;
   }
 
-  const nowIso = now.toISOString();
-  db.prepare('UPDATE sessions SET last_seen_at = ? WHERE id = ?').run(nowIso, sessionId);
+  let effectiveLastSeen = row.last_seen_at;
+  if (!Number.isFinite(lastSeenMs) || nowMs - lastSeenMs >= SESSION_LAST_SEEN_TOUCH_MS) {
+    effectiveLastSeen = now.toISOString();
+    db.prepare('UPDATE sessions SET last_seen_at = ? WHERE id = ?').run(effectiveLastSeen, sessionId);
+  }
 
   return {
     id: row.id,
@@ -188,7 +230,7 @@ export function getSessionFromRequest(request: Request): SessionInfo | null {
     ip: row.ip,
     userAgent: row.user_agent,
     createdAt: row.created_at,
-    lastSeenAt: nowIso,
+    lastSeenAt: effectiveLastSeen,
     expiresAt: row.expires_at,
   };
 }
@@ -245,5 +287,5 @@ export function listActiveSessions(): Array<{
 
 export function buildClearCookieHeader(request: Request): string {
   const secureFlag = isProduction() || isHttpsRequest(request) ? '; Secure' : '';
-  return `${SESSION_COOKIE_NAME}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0${secureFlag}`;
+  return `${SESSION_COOKIE_NAME}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT${secureFlag}`;
 }

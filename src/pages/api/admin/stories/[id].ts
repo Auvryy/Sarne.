@@ -1,5 +1,10 @@
 import type { APIRoute } from 'astro';
-import { getClientIp, recordAuditLog } from '../../../../lib/server/security';
+import {
+  getClientIp,
+  readJsonBody,
+  recordAuditLog,
+  requireAdminSession,
+} from '../../../../lib/server/security';
 import {
   deleteStory,
   getStoryById,
@@ -14,7 +19,10 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-export const GET: APIRoute = async ({ params }) => {
+export const GET: APIRoute = async ({ params, locals, request }) => {
+  const denied = requireAdminSession(locals, request);
+  if (denied) return denied;
+
   const id = params.id || '';
   const story = getStoryById(id);
   if (!story) return json({ error: 'Story not found.' }, 404);
@@ -22,15 +30,16 @@ export const GET: APIRoute = async ({ params }) => {
 };
 
 export const PUT: APIRoute = async ({ params, request, locals }) => {
+  const denied = requireAdminSession(locals, request);
+  if (denied) return denied;
+
   const id = params.id || '';
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return json({ error: 'Invalid JSON payload.' }, 400);
+  const rawBody = await readJsonBody(request, 262_144);
+  if (!rawBody.ok) {
+    return json({ error: rawBody.error }, rawBody.status);
   }
 
-  const parsed = storyInputSchema.safeParse(body);
+  const parsed = storyInputSchema.safeParse(rawBody.data);
   if (!parsed.success) {
     return json(
       {
@@ -41,7 +50,12 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
     );
   }
 
-  const updated = updateStory(id, parsed.data);
+  let updated;
+  try {
+    updated = updateStory(id, parsed.data);
+  } catch {
+    return json({ error: 'Unable to update story right now.' }, 500);
+  }
   if (!updated) return json({ error: 'Story not found.' }, 404);
 
   recordAuditLog(
@@ -55,11 +69,16 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
 };
 
 export const DELETE: APIRoute = async ({ params, request, locals }) => {
+  const denied = requireAdminSession(locals, request);
+  if (denied) return denied;
+
   const id = params.id || '';
   const existing = getStoryById(id);
   if (!existing) return json({ error: 'Story not found.' }, 404);
 
-  deleteStory(id);
+  const removed = deleteStory(id);
+  if (!removed) return json({ error: 'Story not found.' }, 404);
+
   recordAuditLog(
     'story.delete',
     locals.session?.username || 'admin',

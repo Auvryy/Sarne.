@@ -1,15 +1,11 @@
 import type { APIRoute } from 'astro';
 import { revokeOtherSessions } from '../../../../lib/server/auth';
-import { getClientIp, recordAuditLog } from '../../../../lib/server/security';
+import { getClientIp, recordAuditLog, requireAdminSession } from '../../../../lib/server/security';
 
 export const POST: APIRoute = async ({ request, locals }) => {
-  const currentId = locals.session?.id;
-  if (!currentId) {
-    return new Response(JSON.stringify({ error: 'Authentication required.' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
+  const denied = requireAdminSession(locals, request);
+  if (denied) return denied;
+  const currentId = locals.session!.id;
 
   const revokedCount = revokeOtherSessions(currentId);
   recordAuditLog(

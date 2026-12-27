@@ -1,5 +1,10 @@
 import type { APIRoute } from 'astro';
-import { getClientIp, recordAuditLog } from '../../../../lib/server/security';
+import {
+  getClientIp,
+  readJsonBody,
+  recordAuditLog,
+  requireAdminSession,
+} from '../../../../lib/server/security';
 import {
   createStory,
   listStories,
@@ -14,9 +19,12 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-export const GET: APIRoute = async ({ url }) => {
+export const GET: APIRoute = async ({ url, locals, request }) => {
+  const denied = requireAdminSession(locals, request);
+  if (denied) return denied;
+
   const statusParam = url.searchParams.get('status') || 'all';
-  const query = url.searchParams.get('q') || '';
+  const query = (url.searchParams.get('q') || '').slice(0, 120);
   const status: StoryStatus | 'all' =
     statusParam === 'published' || statusParam === 'draft' ? statusParam : 'all';
 
@@ -25,14 +33,15 @@ export const GET: APIRoute = async ({ url }) => {
 };
 
 export const POST: APIRoute = async ({ request, locals }) => {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return json({ error: 'Invalid JSON payload.' }, 400);
+  const denied = requireAdminSession(locals, request);
+  if (denied) return denied;
+
+  const rawBody = await readJsonBody(request, 262_144);
+  if (!rawBody.ok) {
+    return json({ error: rawBody.error }, rawBody.status);
   }
 
-  const parsed = storyInputSchema.safeParse(body);
+  const parsed = storyInputSchema.safeParse(rawBody.data);
   if (!parsed.success) {
     return json(
       {
@@ -43,7 +52,13 @@ export const POST: APIRoute = async ({ request, locals }) => {
     );
   }
 
-  const created = createStory(parsed.data);
+  let created;
+  try {
+    created = createStory(parsed.data);
+  } catch {
+    return json({ error: 'Unable to save story right now.' }, 500);
+  }
+
   recordAuditLog(
     'story.create',
     locals.session?.username || 'admin',
