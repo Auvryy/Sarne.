@@ -156,13 +156,13 @@ function resolveMediaResponseMeta(rawFilename: string, request: Request) {
 
 export const HEAD: APIRoute = async ({ params, request }) => {
   const meta = resolveMediaResponseMeta(params.filename || '', request);
-  if ('error' in meta) return meta.error;
+  if ('error' in meta) return meta.error as Response;
   return new Response(null, { status: meta.status, headers: meta.headers });
 };
 
 export const GET: APIRoute = async ({ params, request }) => {
   const meta = resolveMediaResponseMeta(params.filename || '', request);
-  if ('error' in meta) return meta.error;
+  if ('error' in meta) return meta.error as Response;
   if (!meta.stream) {
     return new Response(meta.status === 416 ? 'Range not satisfiable' : null, {
       status: meta.status,
