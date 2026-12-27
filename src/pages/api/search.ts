@@ -1,6 +1,11 @@
 import type { APIRoute } from 'astro';
 import { getDb } from '../../lib/server/db';
-import { formatIsoDate, formatIsoDateTime, normalizePublishedAt } from '../../lib/server/storiesRepo';
+import {
+  escapeLike,
+  formatIsoDate,
+  formatIsoDateTime,
+  normalizePublishedAt,
+} from '../../lib/server/storiesRepo';
 import type { Topic } from '../../config/site';
 import type { StampPalette } from '../../lib/stories';
 
@@ -50,50 +55,60 @@ function makeSnippet(text: string, queryLower: string): string | undefined {
 
 export const GET: APIRoute = async ({ url }) => {
   const rawQuery = (url.searchParams.get('q') || '').trim().slice(0, 120);
-  const db = getDb();
 
   let rows: SearchRow[];
-  if (!rawQuery) {
-    rows = db
-      .prepare(
-        `SELECT slug, title, title_italic, topic, published_at, read_time, excerpt,
-                body_markdown, cover_image, cover_alt, featured, featured_order,
-                postcard_location, postcard_stamp_label, postcard_stamp_palette,
-                postcard_greeting, postcard_note, postcard_signature
-         FROM stories
-         WHERE status = 'published'
-         ORDER BY published_at DESC, updated_at DESC
-         LIMIT 6`
-      )
-      .all() as unknown as SearchRow[];
-  } else {
-    const q = `%${rawQuery.toLowerCase()}%`;
-    rows = db
-      .prepare(
-        `SELECT slug, title, title_italic, topic, published_at, read_time, excerpt,
-                body_markdown, cover_image, cover_alt, featured, featured_order,
-                postcard_location, postcard_stamp_label, postcard_stamp_palette,
-                postcard_greeting, postcard_note, postcard_signature
-         FROM stories
-         WHERE status = 'published'
-           AND (
-             LOWER(title) LIKE ?
-             OR LOWER(COALESCE(title_italic, '')) LIKE ?
-             OR LOWER(topic) LIKE ?
-             OR LOWER(excerpt) LIKE ?
-             OR LOWER(postcard_location) LIKE ?
-             OR LOWER(body_markdown) LIKE ?
-           )
-         ORDER BY
-           CASE
-             WHEN LOWER(title) LIKE ? THEN 0
-             WHEN LOWER(topic) LIKE ? OR LOWER(postcard_location) LIKE ? THEN 1
-             ELSE 2
-           END,
-           published_at DESC
-         LIMIT 12`
-      )
-      .all(q, q, q, q, q, q, q, q, q) as unknown as SearchRow[];
+  try {
+    const db = getDb();
+    if (!rawQuery) {
+      rows = db
+        .prepare(
+          `SELECT slug, title, title_italic, topic, published_at, read_time, excerpt,
+                  body_markdown, cover_image, cover_alt, featured, featured_order,
+                  postcard_location, postcard_stamp_label, postcard_stamp_palette,
+                  postcard_greeting, postcard_note, postcard_signature
+           FROM stories
+           WHERE status = 'published'
+           ORDER BY published_at DESC, updated_at DESC
+           LIMIT 6`
+        )
+        .all() as unknown as SearchRow[];
+    } else {
+      const q = `%${escapeLike(rawQuery.toLowerCase())}%`;
+      rows = db
+        .prepare(
+          `SELECT slug, title, title_italic, topic, published_at, read_time, excerpt,
+                  body_markdown, cover_image, cover_alt, featured, featured_order,
+                  postcard_location, postcard_stamp_label, postcard_stamp_palette,
+                  postcard_greeting, postcard_note, postcard_signature
+           FROM stories
+           WHERE status = 'published'
+             AND (
+               LOWER(title) LIKE ? ESCAPE '\\'
+               OR LOWER(COALESCE(title_italic, '')) LIKE ? ESCAPE '\\'
+               OR LOWER(topic) LIKE ? ESCAPE '\\'
+               OR LOWER(excerpt) LIKE ? ESCAPE '\\'
+               OR LOWER(postcard_location) LIKE ? ESCAPE '\\'
+               OR LOWER(body_markdown) LIKE ? ESCAPE '\\'
+             )
+           ORDER BY
+             CASE
+               WHEN LOWER(title) LIKE ? ESCAPE '\\' THEN 0
+               WHEN LOWER(topic) LIKE ? ESCAPE '\\' OR LOWER(postcard_location) LIKE ? ESCAPE '\\' THEN 1
+               ELSE 2
+             END,
+             published_at DESC
+           LIMIT 12`
+        )
+        .all(q, q, q, q, q, q, q, q, q) as unknown as SearchRow[];
+    }
+  } catch {
+    return new Response(JSON.stringify({ error: 'Search is temporarily unavailable.' }), {
+      status: 500,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store',
+      },
+    });
   }
 
   const queryLower = rawQuery.toLowerCase();

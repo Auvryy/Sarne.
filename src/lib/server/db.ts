@@ -5,6 +5,7 @@ import { getDataDir, getUploadsDir } from './env';
 
 let dbInstance: DatabaseSync | null = null;
 let dbPathLoaded = '';
+let dbStatKeyLoaded = '';
 
 function parseSimpleYamlFrontmatter(raw: string): { data: Record<string, unknown>; body: string } {
   const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
@@ -91,48 +92,60 @@ function seedStoriesIfEmpty(db: DatabaseSync): void {
 
   const now = new Date().toISOString();
 
-  for (const file of files) {
-    const slug = file.replace(/\.mdx?$/, '');
-    const raw = fs.readFileSync(path.join(storiesDir, file), 'utf8');
-    const { data, body } = parseSimpleYamlFrontmatter(raw);
-    const postcard = (data.postcard as Record<string, unknown> | undefined) ?? {};
-    const rawDate = String(data.publishedAt || now.slice(0, 16)).trim();
-    const fullMatch = rawDate.match(/^(\d{4}-\d{2}-\d{2})[T\s](\d{2}:\d{2})/);
-    const publishedDate = fullMatch
-      ? `${fullMatch[1]}T${fullMatch[2]}`
-      : `${rawDate.slice(0, 10)}T09:00`;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    for (const file of files) {
+      const slug = file.replace(/\.mdx?$/, '');
+      const raw = fs.readFileSync(path.join(storiesDir, file), 'utf8');
+      const { data, body } = parseSimpleYamlFrontmatter(raw);
+      const postcard = (data.postcard as Record<string, unknown> | undefined) ?? {};
+      const rawDate = String(data.publishedAt || now.slice(0, 16)).trim();
+      const fullMatch = rawDate.match(/^(\d{4}-\d{2}-\d{2})[T\s](\d{2}:\d{2})/);
+      const publishedDate = fullMatch
+        ? `${fullMatch[1]}T${fullMatch[2]}`
+        : `${rawDate.slice(0, 10)}T09:00`;
 
-    insert.run(
-      slug,
-      slug,
-      String(data.title || slug),
-      data.titleItalic ? String(data.titleItalic) : null,
-      String(data.topic || 'Notes'),
-      publishedDate,
-      String(data.readTime || '2 min read'),
-      String(data.excerpt || ''),
-      cleanSeedMarkdown(body),
-      String(data.coverImage || '/images/projects/auvry-board.webp'),
-      String(data.coverAlt || `Cover image for ${String(data.title || slug)}.`),
-      data.featured ? 1 : 0,
-      typeof data.featuredOrder === 'number' ? data.featuredOrder : null,
-      String(postcard.location || 'Philippines'),
-      String(postcard.stampLabel || 'SARNE'),
-      String(postcard.stampPalette || 'alpine'),
-      String(postcard.greeting || 'Hey there,'),
-      String(postcard.note || 'Thanks for reading my notes on this project.'),
-      String(postcard.signature || '— Andy'),
-      now,
-      now
-    );
+      insert.run(
+        slug,
+        slug,
+        String(data.title || slug),
+        data.titleItalic ? String(data.titleItalic) : null,
+        String(data.topic || 'Notes'),
+        publishedDate,
+        String(data.readTime || '2 min read'),
+        String(data.excerpt || ''),
+        cleanSeedMarkdown(body),
+        String(data.coverImage || '/images/projects/auvry-board.webp'),
+        String(data.coverAlt || `Cover image for ${String(data.title || slug)}.`),
+        data.featured ? 1 : 0,
+        typeof data.featuredOrder === 'number' ? data.featuredOrder : null,
+        String(postcard.location || 'Philippines'),
+        String(postcard.stampLabel || 'SARNE'),
+        String(postcard.stampPalette || 'alpine'),
+        String(postcard.greeting || 'Hey there,'),
+        String(postcard.note || 'Thanks for reading my notes on this project.'),
+        String(postcard.signature || '— Andy'),
+        now,
+        now
+      );
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // Ignore rollback failure
+    }
+    throw err;
   }
 }
 
 function initSchema(db: DatabaseSync): void {
   db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA foreign_keys = ON;
     PRAGMA busy_timeout = 5000;
+    PRAGMA journal_mode = WAL;
+    PRAGMA synchronous = NORMAL;
+    PRAGMA foreign_keys = ON;
 
     CREATE TABLE IF NOT EXISTS stories (
       id TEXT PRIMARY KEY,
@@ -213,13 +226,43 @@ function initSchema(db: DatabaseSync): void {
   `);
 }
 
+function readStatKey(filePath: string): string {
+  try {
+    const stat = fs.statSync(filePath);
+    return `${stat.dev}:${stat.ino}`;
+  } catch {
+    return '';
+  }
+}
+
 export function getDb(): DatabaseSync {
   const dataDir = getDataDir();
   const uploadsDir = getUploadsDir();
   const dbPath = path.join(dataDir, 'sarne.db');
 
   if (dbInstance && dbPathLoaded === dbPath) {
-    return dbInstance;
+    const currentStatKey = readStatKey(dbPath);
+    if (currentStatKey && currentStatKey === dbStatKeyLoaded) {
+      return dbInstance;
+    }
+    // DB file was deleted, reset, or replaced on disk — close stale handle and reopen.
+    try {
+      dbInstance.close();
+    } catch {
+      // Ignore close errors on stale handle
+    }
+    dbInstance = null;
+    dbPathLoaded = '';
+    dbStatKeyLoaded = '';
+  } else if (dbInstance) {
+    try {
+      dbInstance.close();
+    } catch {
+      // Ignore close errors on previous handle
+    }
+    dbInstance = null;
+    dbPathLoaded = '';
+    dbStatKeyLoaded = '';
   }
 
   fs.mkdirSync(dataDir, { recursive: true });
@@ -231,5 +274,6 @@ export function getDb(): DatabaseSync {
 
   dbInstance = db;
   dbPathLoaded = dbPath;
+  dbStatKeyLoaded = readStatKey(dbPath);
   return db;
 }

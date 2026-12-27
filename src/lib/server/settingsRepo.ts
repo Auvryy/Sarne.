@@ -53,10 +53,21 @@ export function updateSiteSettings(partial: Partial<SiteSettings>): SiteSettings
     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
   `);
 
-  for (const key of KEYS) {
-    if (partial[key] !== undefined) {
-      upsert.run(key, String(partial[key]).trim(), now);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    for (const key of KEYS) {
+      if (partial[key] !== undefined) {
+        upsert.run(key, String(partial[key]).trim(), now);
+      }
     }
+    db.exec('COMMIT');
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // Ignore rollback errors
+    }
+    throw err;
   }
 
   return getSiteSettings();

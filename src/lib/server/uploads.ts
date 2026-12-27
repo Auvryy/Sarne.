@@ -41,16 +41,64 @@ const EXT_TO_MIME: Record<string, string> = {
 const MP4_BRANDS = new Set([
   'isom',
   'iso2',
+  'iso3',
+  'iso4',
   'iso5',
   'iso6',
   'mp41',
   'mp42',
   'avc1',
   'M4V ',
-  'qt  ',
   'MSNV',
+  'mp71',
+  'f4v ',
   'dash',
 ]);
+
+function readEbmlVint(buffer: Buffer, offset: number): { value: number; length: number } | null {
+  if (offset >= buffer.length) return null;
+  const first = buffer[offset];
+  if (first === 0) return null;
+  let mask = 0x80;
+  let length = 1;
+  while (length <= 8 && (first & mask) === 0) {
+    mask >>= 1;
+    length += 1;
+  }
+  if (length > 8 || offset + length > buffer.length) return null;
+  let value = first & (mask - 1);
+  for (let i = 1; i < length; i += 1) {
+    value = value * 256 + buffer[offset + i];
+  }
+  return { value, length };
+}
+
+function isWebmEbmlHeader(buffer: Buffer): boolean {
+  if (buffer.length < 16) return false;
+  if (
+    buffer[0] !== 0x1a ||
+    buffer[1] !== 0x45 ||
+    buffer[2] !== 0xdf ||
+    buffer[3] !== 0xa3
+  ) {
+    return false;
+  }
+  const limit = Math.min(buffer.length, 256);
+  // Look for EBML DocType element ID 0x42 0x82 inside the EBML header
+  for (let i = 4; i < limit - 6; i += 1) {
+    if (buffer[i] === 0x42 && buffer[i + 1] === 0x82) {
+      const len = readEbmlVint(buffer, i + 2);
+      if (!len) continue;
+      const start = i + 2 + len.length;
+      const end = start + len.value;
+      if (len.value >= 4 && len.value <= 16 && end <= buffer.length) {
+        const docType = buffer.subarray(start, end).toString('ascii').toLowerCase();
+        if (docType === 'webm') return true;
+      }
+    }
+  }
+  return false;
+}
 
 export function getMediaKind(mimeType: string): MediaKind {
   if (mimeType === 'image/gif') return 'gif';
@@ -110,28 +158,32 @@ export function detectMediaType(buffer: Buffer): DetectedMediaType | null {
     return { ext: 'webp', mime: 'image/webp', kind: 'image' };
   }
 
-  // ISO BMFF (AVIF image vs MP4/QuickTime video)
-  if (buffer.subarray(4, 8).toString('ascii') === 'ftyp') {
-    const brand = buffer.subarray(8, 12).toString('ascii');
-    if (brand === 'avif' || brand === 'avis') {
-      return { ext: 'avif', mime: 'image/avif', kind: 'image' };
-    }
-    if (MP4_BRANDS.has(brand)) {
-      return { ext: 'mp4', mime: 'video/mp4', kind: 'video' };
+  // ISO BMFF (AVIF image vs MP4 video)
+  if (buffer.length >= 16 && buffer.subarray(4, 8).toString('ascii') === 'ftyp') {
+    const boxSize = buffer.readUInt32BE(0);
+    if (boxSize >= 16 && boxSize <= buffer.length) {
+      const majorBrand = buffer.subarray(8, 12).toString('ascii');
+      const brands = new Set<string>([majorBrand]);
+      for (let off = 16; off + 4 <= boxSize && off < 128; off += 4) {
+        brands.add(buffer.subarray(off, off + 4).toString('ascii'));
+      }
+      if (brands.has('avif') || brands.has('avis')) {
+        return { ext: 'avif', mime: 'image/avif', kind: 'image' };
+      }
+      // Explicitly reject QuickTime MOV labeled purely as 'qt  '
+      if (majorBrand !== 'qt  ') {
+        for (const b of brands) {
+          if (MP4_BRANDS.has(b)) {
+            return { ext: 'mp4', mime: 'video/mp4', kind: 'video' };
+          }
+        }
+      }
     }
   }
 
-  // WebM: EBML magic header + "webm" doctype in first 64 bytes
-  if (
-    buffer[0] === 0x1a &&
-    buffer[1] === 0x45 &&
-    buffer[2] === 0xdf &&
-    buffer[3] === 0xa3
-  ) {
-    const headerSlice = buffer.subarray(0, Math.min(buffer.length, 64)).toString('ascii').toLowerCase();
-    if (headerSlice.includes('webm')) {
-      return { ext: 'webm', mime: 'video/webm', kind: 'video' };
-    }
+  // WebM: EBML magic header + DocType element (0x42 0x82) == "webm"
+  if (isWebmEbmlHeader(buffer)) {
+    return { ext: 'webm', mime: 'video/webm', kind: 'video' };
   }
 
   return null;
@@ -140,12 +192,22 @@ export function detectMediaType(buffer: Buffer): DetectedMediaType | null {
 // Backwards-compatible alias
 export const detectImageType = detectMediaType;
 
-export function saveUploadedMedia(buffer: Buffer, originalName: string): MediaRecord {
+export function saveUploadedMedia(
+  buffer: Buffer,
+  originalName: string,
+  options?: { imagesOnly?: boolean }
+): MediaRecord {
   const detected = detectMediaType(buffer);
   if (!detected) {
     const err = new Error(
       'Unsupported file type. Upload JPEG, PNG, GIF, WebP, AVIF images (max 10 MB) or MP4/WebM videos (max 50 MB).'
     );
+    (err as Error & { status?: number }).status = 415;
+    throw err;
+  }
+
+  if (options?.imagesOnly && detected.kind === 'video') {
+    const err = new Error('Please upload an image (JPEG, PNG, GIF, WebP, or AVIF), not a video.');
     (err as Error & { status?: number }).status = 415;
     throw err;
   }
@@ -163,23 +225,38 @@ export function saveUploadedMedia(buffer: Buffer, originalName: string): MediaRe
 
   const id = crypto.randomUUID();
   const filename = `${Date.now()}-${id}.${detected.ext}`;
-  const targetPath = path.resolve(uploadsDir, filename);
+  const resolvedUploadsDir = path.resolve(uploadsDir);
+  const targetPath = path.resolve(resolvedUploadsDir, filename);
 
   // Strict path containment check
-  if (!targetPath.startsWith(path.resolve(uploadsDir) + path.sep)) {
+  if (!targetPath.startsWith(resolvedUploadsDir + path.sep)) {
     throw new Error('Invalid upload target path.');
   }
 
   fs.writeFileSync(targetPath, buffer, { mode: 0o644 });
 
-  const safeOriginal = path.basename(originalName || `media.${detected.ext}`).slice(0, 120);
+  const stripped = (originalName || `media.${detected.ext}`)
+    .split(/[/\\]/)
+    .pop()
+    ?.replace(/[\u0000-\u001f\u007f]/g, '')
+    .trim();
+  const safeOriginal = (stripped || `media.${detected.ext}`).slice(0, 120);
   const createdAt = new Date().toISOString();
 
-  const db = getDb();
-  db.prepare(
-    `INSERT INTO media (id, filename, original_name, mime_type, size_bytes, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`
-  ).run(id, filename, safeOriginal, detected.mime, buffer.length, createdAt);
+  try {
+    const db = getDb();
+    db.prepare(
+      `INSERT INTO media (id, filename, original_name, mime_type, size_bytes, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).run(id, filename, safeOriginal, detected.mime, buffer.length, createdAt);
+  } catch (err) {
+    try {
+      fs.unlinkSync(targetPath);
+    } catch {
+      // Ignore cleanup error
+    }
+    throw err;
+  }
 
   return {
     id,
@@ -198,16 +275,25 @@ export const saveUploadedImage = saveUploadedMedia;
 
 export function resolveSafeUploadPath(filename: string): { path: string; mime: string } | null {
   if (!SAFE_FILENAME_RE.test(filename)) return null;
-  const uploadsDir = path.resolve(getUploadsDir());
-  const fullPath = path.resolve(uploadsDir, filename);
-  if (!fullPath.startsWith(uploadsDir + path.sep)) return null;
-  if (!fs.existsSync(fullPath)) return null;
+  let uploadsRealDir: string;
+  let fullRealPath: string;
+  try {
+    uploadsRealDir = fs.realpathSync(getUploadsDir());
+    const candidate = path.resolve(uploadsRealDir, filename);
+    if (!candidate.startsWith(uploadsRealDir + path.sep)) return null;
+    fullRealPath = fs.realpathSync(candidate);
+    if (!fullRealPath.startsWith(uploadsRealDir + path.sep)) return null;
+    const stat = fs.statSync(fullRealPath);
+    if (!stat.isFile()) return null;
+  } catch {
+    return null;
+  }
 
   const ext = filename.split('.').pop()?.toLowerCase() || '';
   const mime = EXT_TO_MIME[ext];
   if (!mime) return null;
 
-  return { path: fullPath, mime };
+  return { path: fullRealPath, mime };
 }
 
 export function listMedia(): MediaRecord[] {
@@ -244,11 +330,19 @@ export function deleteMedia(id: string): boolean {
     | undefined;
   if (!row) return false;
 
+  const deleted = db.prepare('DELETE FROM media WHERE id = ?').run(id);
+  if (Number(deleted.changes) === 0) return false;
+
   const safe = resolveSafeUploadPath(row.filename);
-  if (safe && fs.existsSync(safe.path)) {
-    fs.unlinkSync(safe.path);
+  if (safe) {
+    try {
+      fs.unlinkSync(safe.path);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+        // File already missing or unremovable; DB row is already deleted cleanly.
+      }
+    }
   }
 
-  db.prepare('DELETE FROM media WHERE id = ?').run(id);
   return true;
 }

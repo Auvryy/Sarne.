@@ -25,6 +25,18 @@ const story = toPublicSummary(record);
 const settings = getSiteSettings();
 const safeHtml = renderSafeMarkdown(record.bodyMarkdown, record.postcard.location);
 const isDraft = record.status === 'draft';
+const safeStoryJson = JSON.stringify(story)
+  .replaceAll('<', '\\u003c')
+  .replaceAll('>', '\\u003e')
+  .replaceAll('&', '\\u0026')
+  .replaceAll('\u2028', '\\u2028')
+  .replaceAll('\u2029', '\\u2029');
+
+if (isDraft) {
+  Astro.response.headers.set('Cache-Control', 'private, no-store');
+  Astro.response.headers.append('Vary', 'Cookie');
+  Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+}
 
 const related = listPublishedSummaries()
   .filter((s) => s.slug !== story.slug)
@@ -203,7 +215,7 @@ const related = listPublishedSummaries()
     </section>
   )}
 
-  <script id="sarne-story-payload" type="application/json" set:html={JSON.stringify(story)}></script>
+  <script id="sarne-story-payload" type="application/json" set:html={safeStoryJson}></script>
   <script>
     const payloadEl = document.getElementById('sarne-story-payload');
     if (payloadEl?.textContent) {
