@@ -16,7 +16,7 @@
 
   let open = $state(false);
   let query = $state('');
-  let activeIndex = $state(0);
+  let activeIndex = $state(-1);
   let inputEl = $state<HTMLInputElement | null>(null);
   let remoteResults = $state<SearchResult[] | null>(null);
   let searching = $state(false);
@@ -77,7 +77,7 @@
       open = true;
       query = '';
       remoteResults = null;
-      activeIndex = 0;
+      activeIndex = -1;
       requestAnimationFrame(() => inputEl?.focus());
     };
 
@@ -88,20 +88,20 @@
       } else if (event.key === 'ArrowDown') {
         event.preventDefault();
         if (displayedResults.length > 0) {
-          activeIndex = (activeIndex + 1) % displayedResults.length;
+          activeIndex = activeIndex < 0 ? 0 : (activeIndex + 1) % displayedResults.length;
         }
       } else if (event.key === 'ArrowUp') {
         event.preventDefault();
         if (displayedResults.length > 0) {
-          activeIndex = (activeIndex - 1 + displayedResults.length) % displayedResults.length;
+          activeIndex = activeIndex <= 0 ? displayedResults.length - 1 : activeIndex - 1;
         }
       } else if (
         event.key === 'Enter' &&
         document.activeElement === inputEl &&
-        displayedResults[activeIndex]
+        displayedResults[activeIndex >= 0 ? activeIndex : 0]
       ) {
         event.preventDefault();
-        window.location.href = `/stories/${displayedResults[activeIndex].slug}`;
+        window.location.href = `/stories/${displayedResults[activeIndex >= 0 ? activeIndex : 0].slug}`;
       }
     };
 
@@ -115,12 +115,12 @@
 
   $effect(() => {
     query;
-    activeIndex = 0;
+    activeIndex = -1;
   });
 
   $effect(() => {
     const len = displayedResults.length;
-    if (len === 0) activeIndex = 0;
+    if (len === 0) activeIndex = -1;
     else if (activeIndex >= len) activeIndex = len - 1;
   });
 
@@ -132,14 +132,14 @@
   function clearQuery() {
     query = '';
     remoteResults = null;
-    activeIndex = 0;
+    activeIndex = -1;
     inputEl?.focus();
   }
 </script>
 
 {#if open}
   <div
-    class="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[10vh] sm:pt-[12vh]"
+    class="fixed inset-0 z-50 flex items-start justify-center p-3 sm:px-4 pt-3 sm:pt-[10dvh] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
     role="dialog"
     aria-modal="true"
     aria-label="Search stories"
@@ -151,8 +151,8 @@
       class="absolute inset-0 bg-[#18181B]/45 backdrop-blur-xs cursor-default"
     ></button>
 
-    <div class="relative z-10 w-full max-w-[600px] rounded-2xl bg-[#FDFDFC] border border-[#E7E5E4] shadow-[0_24px_64px_rgba(24,24,27,0.18)] overflow-hidden">
-      <div class="flex items-center gap-3 px-5 py-4 border-b border-[#E7E5E4]">
+    <div class="relative z-10 w-full max-w-[600px] max-h-[calc(100dvh-1.5rem)] sm:max-h-[80dvh] flex flex-col rounded-2xl bg-[#FDFDFC] border border-[#E7E5E4] shadow-[0_24px_64px_rgba(24,24,27,0.18)] overflow-hidden">
+      <div class="shrink-0 flex items-center gap-2.5 sm:gap-3 px-4 sm:px-5 py-3 sm:py-4 border-b border-[#E7E5E4]">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" class="text-[#68686E] shrink-0" aria-hidden="true">
           <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.75" />
           <path d="M20 20l-3.8-3.8" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
@@ -161,45 +161,56 @@
           bind:this={inputEl}
           bind:value={query}
           type="text"
-          placeholder="Search stories, body text, or topics..."
-          class="w-full bg-transparent text-[16px] text-[#18181B] placeholder:text-[#68686E] focus:outline-none"
+          placeholder="Search stories or topics..."
+          class="w-full min-w-0 bg-transparent text-[16px] text-[#18181B] placeholder:text-[#68686E] focus:outline-none"
         />
         {#if query}
           <button
             type="button"
             onclick={clearQuery}
             aria-label="Clear search"
-            class="shrink-0 w-7 h-7 rounded-full text-[#68686E] hover:text-[#18181B] hover:bg-[#F5F5F4] transition-colors inline-flex items-center justify-center cursor-pointer"
+            class="shrink-0 h-8 px-2.5 rounded-full bg-[#F5F5F4] text-[12px] font-medium text-[#52525B] hover:text-[#18181B] transition-colors inline-flex items-center justify-center cursor-pointer"
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-            </svg>
+            Clear
           </button>
         {/if}
         <button
           type="button"
           onclick={() => (open = false)}
-          class="shrink-0 text-[12px] font-medium text-[#68686E] border border-[#E7E5E4] rounded-md px-2 py-1 hover:text-[#18181B] hover:border-[#18181B] transition-colors cursor-pointer"
+          aria-label="Close search"
+          class="shrink-0 w-10 h-10 -mr-1 rounded-full text-[#18181B] hover:bg-[#F5F5F4] transition-colors inline-flex items-center justify-center cursor-pointer [@media(hover:hover)_and_(pointer:fine)]:hidden"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          onclick={() => (open = false)}
+          aria-label="Close search"
+          class="hidden [@media(hover:hover)_and_(pointer:fine)]:inline-flex shrink-0 items-center h-8 px-2.5 text-[12px] font-medium text-[#68686E] border border-[#E7E5E4] rounded-md hover:text-[#18181B] hover:border-[#18181B] transition-colors cursor-pointer"
         >
           Esc
         </button>
       </div>
 
       {#if !query.trim()}
-        <div class="px-5 pt-4 pb-2 flex flex-wrap items-center gap-2">
-          <span class="text-[12px] text-[#68686E] mr-1">Browse:</span>
-          {#each TOPICS as topic}
-            <a
-              href={`/topics/${topicToSlug(topic)}`}
-              class="px-3 py-1 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[13px] text-[#18181B] hover:border-[#18181B] transition-colors"
-            >
-              {topic}
-            </a>
-          {/each}
+        <div class="shrink-0 px-4 sm:px-5 pt-3 pb-2 space-y-2">
+          <p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#68686E]">Browse topics</p>
+          <div class="flex flex-wrap items-center gap-2">
+            {#each TOPICS as topic}
+              <a
+                href={`/topics/${topicToSlug(topic)}`}
+                class="min-h-10 px-3.5 inline-flex items-center rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[13px] text-[#18181B] hover:border-[#18181B] transition-colors"
+              >
+                {topic}
+              </a>
+            {/each}
+          </div>
         </div>
       {/if}
 
-      <div class="max-h-[55vh] overflow-y-auto p-2.5">
+      <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 sm:p-2.5">
         {#if displayedResults.length === 0}
           <div class="py-10 text-center">
             <p class="font-serif text-[20px] text-[#18181B]">
@@ -216,7 +227,7 @@
                 <a
                   href={`/stories/${story.slug}`}
                   onmouseenter={() => (activeIndex = idx)}
-                  class={`flex items-start gap-4 p-2.5 rounded-xl transition-colors ${
+                  class={`flex items-start gap-3 sm:gap-4 p-2.5 rounded-xl transition-colors ${
                     idx === activeIndex ? 'bg-[#F5F5F4]' : 'hover:bg-[#F5F5F4]'
                   }`}
                 >
@@ -227,15 +238,15 @@
                   />
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-2 text-[12px] text-[#68686E]">
-                      <span class="font-medium text-[#18181B]">{story.topic}</span>
-                      <span>·</span>
+                      <span class="font-medium text-[#18181B] shrink-0">{story.topic}</span>
+                      <span aria-hidden="true">·</span>
                       <span class="truncate">{story.formattedDate}</span>
                     </div>
-                    <p class="font-serif text-[19px] leading-snug text-[#18181B] truncate">
+                    <p class="font-serif text-[17px] sm:text-[19px] leading-snug text-[#18181B] line-clamp-2 mt-0.5">
                       {story.fullTitle}
                     </p>
                     {#if story.snippet}
-                      <p class="text-[12px] text-[#68686E] line-clamp-2 mt-0.5 leading-relaxed">
+                      <p class="text-[12px] text-[#68686E] line-clamp-2 mt-1 leading-relaxed">
                         {story.snippet}
                       </p>
                     {/if}
@@ -249,7 +260,7 @@
                     aria-hidden="true"
                   >
                     <path
-                      d="M4.5 11.5L11.5 4.5M11.5 4.5H5.5M11.5 4.5V10.5"
+                      d="M3.5 8H12.5M12.5 8L8.5 4M12.5 8L8.5 12"
                       stroke="currentColor"
                       stroke-width="1.4"
                       stroke-linecap="round"
@@ -263,13 +274,16 @@
         {/if}
       </div>
 
-      <div class="px-5 py-2.5 border-t border-[#E7E5E4] flex items-center justify-between text-[12px] text-[#68686E]">
-        <span>Use ↑ ↓ to navigate · Enter to open</span>
+      <div class="shrink-0 px-4 sm:px-5 py-2.5 border-t border-[#E7E5E4] flex items-center justify-between text-[12px] text-[#68686E]">
+        <span class="hidden [@media(hover:hover)_and_(pointer:fine)]:inline">Use ↑ ↓ to navigate · Enter to open</span>
+        <span class="[@media(hover:hover)_and_(pointer:fine)]:hidden">Tap a story to open</span>
         <span class="tabular-nums">
           {#if searching}
             Searching…
           {:else if query.trim()}
             {displayedResults.length} {displayedResults.length === 1 ? 'result' : 'results'}
+          {:else if stories.length > displayedResults.length}
+            Showing {displayedResults.length} of {stories.length}
           {:else}
             {stories.length} stories
           {/if}

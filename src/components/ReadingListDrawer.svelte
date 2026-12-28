@@ -86,8 +86,8 @@
     ></button>
 
     <!-- Slide-over panel -->
-    <aside class="relative z-10 w-full max-w-[420px] h-full bg-[#FDFDFC] border-l border-[#E7E5E4] shadow-2xl flex flex-col">
-      <div class="px-6 py-5 border-b border-[#E7E5E4] flex items-center justify-between gap-4">
+    <aside class="relative z-10 w-full max-w-[420px] h-[100dvh] bg-[#FDFDFC] border-l border-[#E7E5E4] shadow-2xl flex flex-col">
+      <div class="px-4 sm:px-6 py-4 sm:py-5 border-b border-[#E7E5E4] flex items-center justify-between gap-4">
         <div>
           <h2 class="font-serif text-[26px] leading-tight tracking-[-0.02em] text-[#18181B]">
             Reading list
@@ -101,17 +101,17 @@
           type="button"
           onclick={() => (open = false)}
           aria-label="Close reading list"
-          class="w-9 h-9 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[#18181B] hover:border-[#18181B] transition-colors inline-flex items-center justify-center cursor-pointer"
+          class="w-11 h-11 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[#18181B] hover:border-[#18181B] transition-colors inline-flex items-center justify-center cursor-pointer"
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
           </svg>
         </button>
       </div>
 
-      <div class="flex-1 overflow-y-auto px-6 py-5">
+      <div class="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5">
         {#if savedStories.length === 0}
-          <div class="h-full min-h-[260px] flex flex-col items-center justify-center text-center px-4">
+          <div class="h-full min-h-[220px] flex flex-col items-center justify-center text-center px-4">
             <div class="w-12 h-12 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] inline-flex items-center justify-center text-[#68686E] mb-4">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
                 <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
@@ -125,10 +125,10 @@
         {:else}
           <ul class="divide-y divide-[#E7E5E4]">
             {#each savedStories as story (story.slug)}
-              <li class="py-4 first:pt-0 flex items-start gap-4">
+              <li class="py-4 first:pt-0 flex items-start gap-3 sm:gap-4">
                 <a
                   href={`/stories/${story.slug}`}
-                  class="shrink-0 w-20 aspect-[4/3] rounded-lg overflow-hidden bg-[#F5F5F4] block"
+                  class="shrink-0 w-16 sm:w-20 aspect-[4/3] rounded-lg overflow-hidden bg-[#F5F5F4] block"
                 >
                   <img
                     src={story.coverImage}
@@ -142,7 +142,7 @@
                   <p class="text-[12px] font-medium text-[#18181B]">{story.topic}</p>
                   <a
                     href={`/stories/${story.slug}`}
-                    class="font-serif text-[18px] leading-[1.25] text-[#18181B] hover:opacity-70 transition-opacity block mt-1"
+                    class="font-serif text-[17px] sm:text-[18px] leading-[1.25] text-[#18181B] hover:opacity-70 transition-opacity line-clamp-2 mt-1"
                   >
                     {story.fullTitle}
                   </a>
@@ -156,7 +156,7 @@
                   onclick={() => removeSavedSlug(story.slug)}
                   aria-label={`Remove ${story.fullTitle}`}
                   title="Remove"
-                  class="shrink-0 p-1.5 text-[#68686E] hover:text-[#18181B] transition-colors cursor-pointer"
+                  class="shrink-0 w-10 h-10 -mr-2 rounded-full text-[#68686E] hover:text-[#18181B] hover:bg-[#F5F5F4] transition-colors inline-flex items-center justify-center cursor-pointer"
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
@@ -169,18 +169,18 @@
       </div>
 
       {#if savedStories.length > 0}
-        <div class="px-6 py-4 border-t border-[#E7E5E4] flex items-center justify-between">
+        <div class="px-4 sm:px-6 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-[#E7E5E4] flex items-center justify-between gap-3">
           <button
             type="button"
             onclick={() => clearSavedSlugs()}
-            class="text-[13px] font-medium text-[#68686E] hover:text-[#18181B] transition-colors cursor-pointer"
+            class="min-h-11 px-2 -ml-2 text-[14px] font-medium text-[#68686E] hover:text-[#18181B] transition-colors cursor-pointer"
           >
             Clear all
           </button>
           <button
             type="button"
             onclick={() => (open = false)}
-            class="rounded-full bg-[#18181B] text-[#FDFDFC] px-4 py-2 text-[13px] font-medium hover:opacity-88 transition-opacity cursor-pointer"
+            class="rounded-full bg-[#18181B] text-[#FDFDFC] px-5 h-11 text-[14px] font-medium hover:opacity-88 transition-opacity cursor-pointer"
           >
             Done
           </button>

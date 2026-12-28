@@ -6,16 +6,22 @@ interface Props {
   siteName?: string;
   copyright?: string;
   showStudioLink?: boolean;
+  showBackToTop?: boolean;
 }
 
-const { siteName = SITE.name, copyright = SITE.copyright, showStudioLink = false } = Astro.props;
+const {
+  siteName = SITE.name,
+  copyright = SITE.copyright,
+  showStudioLink = false,
+  showBackToTop = true,
+} = Astro.props;
 ---
 
-<footer class="border-t border-[#E7E5E4] mt-20 sm:mt-24">
-  <div class="max-w-[1160px] mx-auto px-5 sm:px-8 py-9 grid grid-cols-1 sm:grid-cols-3 items-center gap-4">
+<footer class="border-t border-[#E7E5E4] mt-14 sm:mt-24">
+  <div class="max-w-[1160px] mx-auto px-4 sm:px-8 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] grid grid-cols-1 sm:grid-cols-3 items-center gap-4">
     <a
       href="/"
-      class="inline-flex items-center gap-2.5 text-[#18181B] w-fit justify-self-center sm:justify-self-start hover:opacity-75 transition-opacity"
+      class="inline-flex items-center gap-2.5 min-h-11 text-[#18181B] w-fit justify-self-center sm:justify-self-start hover:opacity-75 transition-opacity"
       aria-label={`${siteName} home`}
     >
       <BrandMark size={24} />
@@ -27,29 +33,33 @@ const { siteName = SITE.name, copyright = SITE.copyright, showStudioLink = false
       {showStudioLink && (
         <>
           <span aria-hidden="true">·</span>
-          <a href="/admin" class="text-[#18181B] font-medium hover:opacity-65 transition-opacity">
+          <a href="/admin" class="inline-flex items-center min-h-10 text-[#18181B] font-medium hover:opacity-65 transition-opacity">
             Studio
           </a>
         </>
       )}
     </div>
 
-    <button
-      type="button"
-      data-back-to-top
-      class="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#18181B] hover:opacity-65 transition-opacity justify-self-center sm:justify-self-end cursor-pointer"
-    >
-      <span>Back to top</span>
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path
-          d="M8 13V3M8 3L3.5 7.5M8 3L12.5 7.5"
-          stroke="currentColor"
-          stroke-width="1.5"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        />
-      </svg>
-    </button>
+    {showBackToTop ? (
+      <button
+        type="button"
+        data-back-to-top
+        class="inline-flex items-center gap-1.5 min-h-11 px-3 text-[14px] font-medium text-[#18181B] hover:opacity-65 transition-opacity justify-self-center sm:justify-self-end cursor-pointer"
+      >
+        <span>Back to top</span>
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path
+            d="M8 13V3M8 3L3.5 7.5M8 3L12.5 7.5"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+    ) : (
+      <span class="hidden sm:block" aria-hidden="true"></span>
+    )}
   </div>
 </footer>
 

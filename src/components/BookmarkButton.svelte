@@ -8,7 +8,7 @@
   interface Props {
     slug: string;
     title?: string;
-    variant?: 'ghost' | 'circle' | 'floating';
+    variant?: 'ghost' | 'circle' | 'floating' | 'pill';
     size?: number;
   }
 
@@ -49,8 +49,10 @@
     variant === 'circle'
       ? 'w-11 h-11 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[#18181B] hover:border-[#18181B] transition-colors inline-flex items-center justify-center cursor-pointer shadow-[0_1px_2px_rgba(24,24,27,0.04)]'
       : variant === 'floating'
-        ? 'w-9 h-9 rounded-full bg-[#FFFFFF]/95 backdrop-blur-xs text-[#18181B] hover:bg-[#FFFFFF] border border-[#E7E5E4]/80 transition-all inline-flex items-center justify-center cursor-pointer shadow-sm'
-        : 'p-1.5 -m-1.5 rounded-md text-[#18181B] hover:opacity-65 transition-opacity inline-flex items-center justify-center cursor-pointer'
+        ? 'w-11 h-11 rounded-full bg-[#FFFFFF]/96 backdrop-blur-xs text-[#18181B] hover:bg-[#FFFFFF] border border-[#D4D4D8] transition-all inline-flex items-center justify-center cursor-pointer shadow-[0_2px_8px_rgba(24,24,27,0.12)]'
+        : variant === 'pill'
+          ? 'w-11 h-11 rounded-full text-[#18181B] hover:bg-[#F5F5F4] transition-colors inline-flex items-center justify-center cursor-pointer'
+          : 'w-11 h-11 -mr-2.5 -my-2 rounded-full text-[#18181B] hover:bg-[#F5F5F4]/80 hover:opacity-75 transition-all inline-flex items-center justify-center cursor-pointer'
   );
 </script>
 

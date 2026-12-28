@@ -40,9 +40,9 @@ const related = story
 
 {!record || !story ? (
   <BaseLayout title="Story not found" description="This story could not be found.">
-    <section class="max-w-[760px] mx-auto px-5 sm:px-8 py-24 sm:py-32 text-center">
+    <section class="max-w-[760px] mx-auto px-4 sm:px-8 py-16 sm:py-28 text-center">
       <p class="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#68686E]">404</p>
-      <h1 class="mt-4 font-serif text-[44px] sm:text-[58px] font-normal leading-[1.06] tracking-[-0.03em] text-[#18181B]">
+      <h1 class="mt-4 font-serif text-[36px] min-[360px]:text-[44px] sm:text-[58px] font-normal leading-[1.06] tracking-[-0.03em] text-[#18181B]">
         Story <span class="italic">not found.</span>
       </h1>
       <p class="mt-5 text-[16px] leading-[1.65] text-[#52525B] max-w-[46ch] mx-auto">
@@ -51,13 +51,13 @@ const related = story
       <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
         <a
           href="/"
-          class="inline-flex items-center justify-center rounded-full bg-[#18181B] text-[#FDFDFC] px-6 h-11 text-[14px] font-medium hover:opacity-88 transition-opacity"
+          class="inline-flex items-center justify-center rounded-full bg-[#18181B] text-[#FDFDFC] min-w-[160px] px-6 h-11 text-[14px] font-medium hover:opacity-88 transition-opacity"
         >
           Back to stories
         </a>
         <a
           href="/topics"
-          class="inline-flex items-center justify-center rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[#18181B] px-6 h-11 text-[14px] font-medium hover:border-[#18181B] transition-colors"
+          class="inline-flex items-center justify-center rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[#18181B] min-w-[160px] px-6 h-11 text-[14px] font-medium hover:border-[#18181B] transition-colors"
         >
           Browse topics
         </a>
@@ -70,7 +70,7 @@ const related = story
 
   {isDraft && (
     <div class="bg-[#FCF8F0] border-t border-b border-[#E7E5E4]">
-      <div class="max-w-[1160px] mx-auto px-5 sm:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[13px]">
+      <div class="max-w-[1160px] mx-auto px-4 sm:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[13px]">
         <span class="font-medium text-[#1E2E42]">
           Draft preview — only visible while signed into your studio.
         </span>
@@ -86,10 +86,10 @@ const related = story
 
   <!-- Sub-bar back link -->
   <div class="border-t border-[#E7E5E4]">
-    <div class="max-w-[1160px] mx-auto px-5 sm:px-8 pt-6 pb-2 flex items-center justify-between gap-4">
+    <div class="max-w-[1160px] mx-auto px-4 sm:px-8 pt-4 sm:pt-6 pb-2 flex items-center justify-between gap-3">
       <a
         href="/"
-        class="inline-flex items-center gap-2 text-[14px] text-[#18181B] hover:opacity-65 transition-opacity"
+        class="inline-flex items-center gap-2 min-h-11 text-[14px] text-[#18181B] hover:opacity-65 transition-opacity"
       >
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path
@@ -103,48 +103,72 @@ const related = story
         <span>All stories</span>
       </a>
 
-      {isAdmin && (
-        <a
-          href={`/admin/editor/${record.id}`}
-          class="text-[13px] font-medium text-[#68686E] hover:text-[#18181B] transition-colors"
-        >
-          Edit in Studio
-        </a>
-      )}
+      <div class="flex items-center gap-1 sm:gap-2">
+        {isAdmin && (
+          <a
+            href={`/admin/editor/${record.id}`}
+            class="min-h-11 inline-flex items-center px-2 text-[13px] font-medium text-[#68686E] hover:text-[#18181B] transition-colors"
+          >
+            Edit in Studio
+          </a>
+        )}
+        <div class="xl:hidden flex items-center gap-1">
+          <button
+            type="button"
+            data-copy-story-link
+            aria-label="Copy story link"
+            title="Copy link"
+            class="w-11 h-11 rounded-full text-[#18181B] hover:bg-[#F5F5F4] transition-colors inline-flex items-center justify-center cursor-pointer"
+          >
+            <svg data-copy-icon width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+              <path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 4.93" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L13 19.07" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <svg data-copied-icon class="hidden" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <BookmarkButton client:load slug={story.slug} title={story.fullTitle} variant="pill" size={18} />
+        </div>
+      </div>
     </div>
   </div>
 
   <!-- Article Header -->
   <article>
-    <header class="max-w-[920px] mx-auto px-5 sm:px-8 pt-8 sm:pt-12 text-center">
+    <header class="max-w-[920px] mx-auto px-4 sm:px-8 pt-6 sm:pt-12 text-center">
       <a
         href={`/topics/${topicToSlug(story.topic)}`}
-        class="inline-block text-[12px] font-semibold uppercase tracking-[0.14em] text-[#18181B] hover:opacity-65 transition-opacity"
+        class="inline-flex items-center min-h-10 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#18181B] hover:opacity-65 transition-opacity"
       >
         {story.topic}
       </a>
 
-      <h1 class="mt-4 font-serif text-[40px] sm:text-[54px] md:text-[62px] font-normal leading-[1.06] tracking-[-0.03em] text-[#18181B] text-balance">
+      <h1 class="mt-2 sm:mt-3 font-serif text-[32px] min-[360px]:text-[38px] sm:text-[54px] md:text-[62px] font-normal leading-[1.06] tracking-[-0.03em] text-[#18181B] text-balance">
         {story.fullTitle}
       </h1>
 
-      <div class="mt-6 flex flex-wrap items-center justify-center gap-2.5 text-[14px] text-[#68686E]">
-        <img
-          src={settings.authorAvatar}
-          alt={settings.authorName}
-          class="w-7 h-7 rounded-full object-cover bg-[#E7E5E4]"
-        />
-        <span class="font-medium text-[#18181B]">{settings.authorName}</span>
-        <span aria-hidden="true">·</span>
-        <span>{story.formattedDateTime}</span>
-        <span aria-hidden="true">·</span>
-        <span>{story.readTime}</span>
+      <div class="mt-5 sm:mt-6 flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-x-2.5 gap-y-2 text-[14px] text-[#68686E]">
+        <span class="inline-flex items-center gap-2">
+          <img
+            src={settings.authorAvatar}
+            alt={settings.authorName}
+            class="w-7 h-7 rounded-full object-cover bg-[#E7E5E4]"
+          />
+          <span class="font-medium text-[#18181B]">{settings.authorName}</span>
+        </span>
+        <span class="hidden sm:inline" aria-hidden="true">·</span>
+        <span class="inline-flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-[13px] sm:text-[14px]">
+          <span>{story.formattedDateTime}</span>
+          <span aria-hidden="true">·</span>
+          <span>{story.readTime}</span>
+        </span>
       </div>
     </header>
 
     <!-- Wide Hero Image -->
-    <div class="max-w-[960px] mx-auto px-5 sm:px-8 mt-10 sm:mt-12">
-      <div class="relative rounded-[14px] overflow-hidden bg-[#F5F5F4] aspect-[16/10]">
+    <div class="max-w-[960px] mx-auto px-4 sm:px-8 mt-8 sm:mt-12">
+      <div class="relative rounded-[14px] overflow-hidden bg-[#F5F5F4] border border-[#E7E5E4] aspect-[16/10]">
         <img
           src={story.coverImage}
           alt={story.coverAlt}
@@ -156,31 +180,53 @@ const related = story
     <!-- Article Body (sanitized HTML rendered from Markdown) -->
     <div
       id="story-body"
-      class="max-w-[660px] mx-auto px-5 sm:px-6 mt-12 sm:mt-14 editorial-prose"
+      class="max-w-[660px] mx-auto px-4 sm:px-6 mt-10 sm:mt-14 editorial-prose"
       set:html={safeHtml}
     />
 
     <!-- Single-Author Bio Footer Card -->
-    <div class="max-w-[660px] mx-auto px-5 sm:px-6 mt-16">
-      <div class="border-t border-b border-[#E7E5E4] py-8 flex items-start gap-5">
-        <img
-          src={settings.authorAvatar}
-          alt={settings.authorName}
-          class="w-16 h-16 rounded-full object-cover shrink-0 bg-[#E7E5E4]"
-        />
-        <div class="min-w-0">
-          <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <div class="max-w-[660px] mx-auto px-4 sm:px-6 mt-14 sm:mt-16">
+      <div class="border-t border-b border-[#E7E5E4] py-7 sm:py-8">
+        <div class="flex items-center gap-4 sm:hidden">
+          <img
+            src={settings.authorAvatar}
+            alt={settings.authorName}
+            class="w-12 h-12 rounded-full object-cover shrink-0 bg-[#E7E5E4]"
+          />
+          <div class="min-w-0 flex-1 flex items-baseline justify-between gap-2">
             <h2 class="font-sans text-[16px] font-semibold text-[#18181B]">{settings.authorName}</h2>
             <a
               href="/about"
-              class="text-[13px] font-medium text-[#68686E] hover:text-[#18181B] transition-colors"
+              class="inline-flex items-center min-h-10 text-[13px] font-medium text-[#68686E] hover:text-[#18181B] transition-colors shrink-0"
             >
               About →
             </a>
           </div>
-          <p class="mt-1.5 text-[15px] leading-[1.6] text-[#52525B]">
-            {settings.authorBio}
-          </p>
+        </div>
+        <p class="mt-3 text-[15px] leading-[1.6] text-[#52525B] sm:hidden">
+          {settings.authorBio}
+        </p>
+
+        <div class="hidden sm:flex items-start gap-5">
+          <img
+            src={settings.authorAvatar}
+            alt={settings.authorName}
+            class="w-16 h-16 rounded-full object-cover shrink-0 bg-[#E7E5E4]"
+          />
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 class="font-sans text-[16px] font-semibold text-[#18181B]">{settings.authorName}</h2>
+              <a
+                href="/about"
+                class="text-[13px] font-medium text-[#68686E] hover:text-[#18181B] transition-colors"
+              >
+                About →
+              </a>
+            </div>
+            <p class="mt-1.5 text-[15px] leading-[1.6] text-[#52525B]">
+              {settings.authorBio}
+            </p>
+          </div>
         </div>
       </div>
     </div>
@@ -188,15 +234,15 @@ const related = story
 
   <!-- More Stories Grid -->
   {related.length > 0 && (
-    <section class="max-w-[1160px] mx-auto px-5 sm:px-8 mt-16 sm:mt-20">
-      <h2 class="font-serif text-[34px] sm:text-[42px] font-normal tracking-[-0.025em] text-[#18181B] mb-8">
+    <section class="max-w-[1160px] mx-auto px-4 sm:px-8 mt-14 sm:mt-20">
+      <h2 class="font-serif text-[30px] min-[360px]:text-[34px] sm:text-[42px] font-normal tracking-[-0.025em] text-[#18181B] mb-7 sm:mb-8">
         More stories
       </h2>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-12">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-10 sm:gap-y-12">
         {related.map((item) => (
           <article class="group">
-            <div class="relative rounded-xl overflow-hidden bg-[#F5F5F4] aspect-[16/10]">
+            <div class="relative rounded-xl overflow-hidden bg-[#F5F5F4] border border-[#E7E5E4] aspect-[16/10]">
               <a href={`/stories/${item.slug}`} class="block w-full h-full">
                 <img
                   src={item.coverImage}
@@ -205,24 +251,24 @@ const related = story
                   loading="lazy"
                 />
               </a>
-              <div class="absolute top-3.5 right-3.5 z-10">
+              <div class="absolute top-3 right-3 sm:top-3.5 sm:right-3.5 z-10">
                 <BookmarkButton
                   client:idle
                   slug={item.slug}
                   title={item.fullTitle}
                   variant="floating"
-                  size={16}
+                  size={17}
                 />
               </div>
             </div>
 
             <a
               href={`/topics/${topicToSlug(item.topic)}`}
-              class="inline-block mt-4 text-[13px] font-semibold text-[#18181B] hover:opacity-65 transition-opacity"
+              class="inline-flex items-center min-h-10 mt-2 text-[13px] font-semibold text-[#18181B] hover:opacity-65 transition-opacity"
             >
               {item.topic}
             </a>
-            <h3 class="mt-1.5 font-serif text-[26px] sm:text-[30px] font-normal leading-[1.16] tracking-[-0.02em] text-[#18181B]">
+            <h3 class="mt-0.5 font-serif text-[24px] min-[360px]:text-[26px] sm:text-[30px] font-normal leading-[1.16] tracking-[-0.02em] text-[#18181B]">
               <a href={`/stories/${item.slug}`} class="hover:opacity-72 transition-opacity">
                 {item.fullTitle}
               </a>
@@ -238,10 +284,48 @@ const related = story
 </BaseLayout>
 )}
 
-<style>
-  @media (max-width: 1279px) {
-    :global(footer) {
-      padding-bottom: 4.5rem;
-    }
-  }
-</style>
+<script>
+  document.querySelectorAll('[data-copy-story-link]').forEach((btn) => {
+    let timer: number | undefined;
+    btn.addEventListener('click', async () => {
+      const url = window.location.href;
+      let ok = false;
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(url);
+          ok = true;
+        }
+      } catch {
+        ok = false;
+      }
+      if (!ok) {
+        try {
+          const input = document.createElement('input');
+          input.value = url;
+          input.setAttribute('readonly', '');
+          input.style.position = 'fixed';
+          input.style.opacity = '0';
+          document.body.appendChild(input);
+          input.select();
+          ok = (document as Document & { execCommand?: (cmd: string) => boolean }).execCommand?.('copy') ?? false;
+          input.remove();
+        } catch {
+          ok = false;
+        }
+      }
+      if (ok) {
+        const copyIcon = btn.querySelector('[data-copy-icon]');
+        const copiedIcon = btn.querySelector('[data-copied-icon]');
+        copyIcon?.classList.add('hidden');
+        copiedIcon?.classList.remove('hidden');
+        btn.setAttribute('aria-label', 'Link copied');
+        if (timer !== undefined) window.clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          copyIcon?.classList.remove('hidden');
+          copiedIcon?.classList.add('hidden');
+          btn.setAttribute('aria-label', 'Copy story link');
+        }, 2000);
+      }
+    });
+  });
+</script>

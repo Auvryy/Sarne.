@@ -81,12 +81,18 @@
       }
     };
 
+    const desktopMq = window.matchMedia('(min-width: 768px)');
+    const onMqChange = (event: MediaQueryListEvent) => {
+      if (event.matches) mobileMenuOpen = false;
+    };
+
     window.addEventListener(READING_LIST_EVENT, sync);
     window.addEventListener(OPEN_SEARCH_EVENT, closeMenus);
     window.addEventListener(OPEN_READING_LIST_EVENT, closeMenus);
     window.addEventListener('storage', sync);
     window.addEventListener('keydown', onKeyDown);
     document.addEventListener('click', onDocClick);
+    desktopMq.addEventListener('change', onMqChange);
 
     return () => {
       window.removeEventListener(READING_LIST_EVENT, sync);
@@ -95,6 +101,7 @@
       window.removeEventListener('storage', sync);
       window.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('click', onDocClick);
+      desktopMq.removeEventListener('change', onMqChange);
     };
   });
 
@@ -188,13 +195,13 @@
 </nav>
 
 <!-- Right action controls -->
-<div class="flex items-center gap-2 sm:gap-3 justify-self-end">
+<div class="flex items-center gap-1.5 sm:gap-3 justify-self-end">
   <button
     type="button"
     onclick={openSearch}
     aria-label="Search stories (Command+K)"
     title="Search stories (⌘K)"
-    class="w-10 h-10 rounded-full text-[#18181B] hover:bg-[#F5F5F4] transition-colors inline-flex items-center justify-center cursor-pointer"
+    class="w-11 h-11 rounded-full text-[#18181B] hover:bg-[#F5F5F4] transition-colors inline-flex items-center justify-center cursor-pointer"
   >
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.75" />
@@ -205,11 +212,16 @@
   <button
     type="button"
     onclick={openReadingList}
-    class="inline-flex items-center gap-2 rounded-full bg-[#18181B] text-[#FDFDFC] px-4 sm:px-5 h-10 sm:h-11 text-[14px] font-medium hover:opacity-88 transition-opacity cursor-pointer whitespace-nowrap"
+    aria-label={savedCount > 0 ? `Reading list (${savedCount} saved)` : 'Reading list'}
+    class={`inline-flex items-center justify-center gap-2 rounded-full h-11 text-[14px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+      savedCount > 0
+        ? 'bg-[#18181B] text-[#FDFDFC] px-3.5 sm:px-5 hover:opacity-88'
+        : 'w-11 sm:w-auto sm:px-5 border border-[#E7E5E4] sm:border-transparent bg-[#FFFFFF] sm:bg-[#18181B] text-[#18181B] sm:text-[#FDFDFC] hover:border-[#18181B] sm:hover:opacity-88'
+    }`}
   >
     <svg
-      width="15"
-      height="15"
+      width="16"
+      height="16"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -235,7 +247,7 @@
     onclick={() => (mobileMenuOpen = !mobileMenuOpen)}
     aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
     aria-expanded={mobileMenuOpen}
-    class="md:hidden w-10 h-10 rounded-full text-[#18181B] hover:bg-[#F5F5F4] transition-colors inline-flex items-center justify-center cursor-pointer"
+    class="md:hidden w-11 h-11 rounded-full text-[#18181B] hover:bg-[#F5F5F4] transition-colors inline-flex items-center justify-center cursor-pointer"
   >
     {#if mobileMenuOpen}
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -251,33 +263,38 @@
 
 <!-- Mobile navigation drawer -->
 {#if mobileMenuOpen}
-  <div class="md:hidden fixed inset-x-0 top-[76px] sm:top-[84px] bottom-0 z-50 bg-[#FDFDFC] border-t border-[#E7E5E4] overflow-y-auto px-5 py-6">
-    <div class="flex flex-col gap-1">
+  <div
+    role="dialog"
+    aria-modal="true"
+    aria-label="Navigation menu"
+    class="sarne-mobile-drawer md:hidden fixed inset-x-0 top-16 sm:top-[76px] bottom-0 z-50 bg-[#FDFDFC] border-t border-[#E7E5E4] overflow-y-auto overscroll-contain px-4 sm:px-6 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))]"
+  >
+    <div class="flex flex-col">
       <a
         href="/"
         onclick={() => (mobileMenuOpen = false)}
-        class={`py-3 text-[22px] font-serif border-b border-[#E7E5E4] ${isHome ? 'text-[#18181B]' : 'text-[#68686E]'}`}
+        class={`min-h-12 flex items-center py-3 text-[22px] font-serif border-b border-[#E7E5E4] text-[#18181B] ${isHome ? 'font-medium' : ''}`}
       >
         Home
       </a>
       <a
         href="/about"
         onclick={() => (mobileMenuOpen = false)}
-        class={`py-3 text-[22px] font-serif border-b border-[#E7E5E4] ${isAbout ? 'text-[#18181B]' : 'text-[#68686E]'}`}
+        class={`min-h-12 flex items-center py-3 text-[22px] font-serif border-b border-[#E7E5E4] text-[#18181B] ${isAbout ? 'font-medium' : ''}`}
       >
         About
       </a>
     </div>
 
     <div class="mt-7">
-      <p class="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#68686E] mb-3">
+      <p class="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#68686E] mb-2">
         Topics
       </p>
       <div class="flex flex-col">
         <a
           href="/topics"
           onclick={() => (mobileMenuOpen = false)}
-          class="flex items-center justify-between py-2.5 text-[16px] text-[#18181B] border-b border-[#E7E5E4]/70"
+          class="min-h-12 flex items-center justify-between py-2.5 text-[16px] text-[#18181B] border-b border-[#E7E5E4]/70"
         >
           <span>All topics</span>
           <span class="text-[13px] text-[#68686E] tabular-nums">
@@ -288,7 +305,7 @@
           <a
             href={`/topics/${topicToSlug(topic)}`}
             onclick={() => (mobileMenuOpen = false)}
-            class="flex items-center justify-between py-2.5 text-[16px] text-[#18181B] border-b border-[#E7E5E4]/70"
+            class="min-h-12 flex items-center justify-between py-2.5 text-[16px] text-[#18181B] border-b border-[#E7E5E4]/70"
           >
             <span>{topic}</span>
             <span class="text-[13px] text-[#68686E] tabular-nums">{topicCounts[topic] ?? 0}</span>
@@ -298,3 +315,11 @@
     </div>
   </div>
 {/if}
+
+<style>
+  @media (max-height: 480px) and (orientation: landscape) {
+    .sarne-mobile-drawer {
+      top: 3.5rem;
+    }
+  }
+</style>
