@@ -590,6 +590,56 @@ async function run() {
     );
     console.log('✓ 20. Draft preview cache & robots headers verified');
 
+    // 24. Health endpoint returns 200 ok with no-store
+    const healthRes = await fetch(`${BASE}/api/health`);
+    assert.equal(healthRes.status, 200, '/api/health must return 200');
+    assert.ok(
+      (healthRes.headers.get('cache-control') || '').includes('no-store'),
+      '/api/health must set Cache-Control no-store'
+    );
+    const healthJson = await healthRes.json();
+    assert.equal(healthJson.status, 'ok', '/api/health body must report status ok');
+    console.log('✓ 24. /api/health endpoint returns 200 ok with no-store');
+
+    // 25. robots.txt disallows admin and API routes and advertises sitemap
+    const robotsRes = await fetch(`${BASE}/robots.txt`);
+    assert.equal(robotsRes.status, 200, '/robots.txt must return 200');
+    const robotsText = await robotsRes.text();
+    assert.ok(robotsText.includes('Disallow: /admin'), 'robots.txt must disallow /admin');
+    assert.ok(robotsText.includes('Disallow: /api/'), 'robots.txt must disallow /api/');
+    assert.ok(robotsText.includes('Sitemap:'), 'robots.txt must include Sitemap directive');
+    console.log('✓ 25. /robots.txt disallows /admin and /api/ and links sitemap');
+
+    // 26. sitemap.xml and rss.xml include published stories and hide drafts
+    const sitemapRes = await fetch(`${BASE}/sitemap.xml`);
+    assert.equal(sitemapRes.status, 200, '/sitemap.xml must return 200');
+    const sitemapXml = await sitemapRes.text();
+    assert.ok(sitemapXml.includes(`/stories/${created.slug}`), 'sitemap.xml must include published story');
+    assert.ok(!sitemapXml.includes(secretDraft.slug), 'sitemap.xml must NEVER leak draft slug');
+
+    const rssRes = await fetch(`${BASE}/rss.xml`);
+    assert.equal(rssRes.status, 200, '/rss.xml must return 200');
+    const rssXml = await rssRes.text();
+    assert.ok(rssXml.includes(`/stories/${created.slug}`), 'rss.xml must include published story');
+    assert.ok(!rssXml.includes(secretDraft.slug), 'rss.xml must NEVER leak draft slug');
+    assert.ok(!rssXml.includes('Hidden Draft Verification'), 'rss.xml must NEVER leak draft title');
+    console.log('✓ 26. /sitemap.xml and /rss.xml include published stories and hide drafts');
+
+    // 27. Public HTML includes canonical, twitter:card, and RSS alternate link
+    const seoHomeHtml = await (await fetch(`${BASE}/`)).text();
+    assert.ok(seoHomeHtml.includes('<link rel="canonical"'), 'Home HTML must include canonical link');
+    assert.ok(seoHomeHtml.includes('<meta name="twitter:card"'), 'Home HTML must include twitter:card');
+    assert.ok(
+      seoHomeHtml.includes('<link rel="alternate" type="application/rss+xml"'),
+      'Home HTML must include RSS alternate link'
+    );
+    const seoStoryHtml = await (await fetch(`${BASE}/stories/${created.slug}`)).text();
+    assert.ok(
+      seoStoryHtml.includes('property="og:type" content="article"'),
+      'Story HTML must set og:type=article'
+    );
+    console.log('✓ 27. Public HTML includes canonical, twitter:card, og:type, and RSS link');
+
     // 21. Styled 404 HTML responses for missing routes/stories/topics
     for (const missingPath of ['/does-not-exist', '/stories/nope-slug', '/topics/nope-topic']) {
       const nf = await fetch(`${BASE}${missingPath}`);
@@ -657,7 +707,7 @@ async function run() {
     assert.equal(afterLogout.status, 401, 'Revoked session cookie must return 401');
     console.log('✓ 8. Logout revokes session server-side');
 
-    console.log('\nAll 23 security, media, range, XSS, proxy, and recovery checks PASSED.');
+    console.log('\nAll 27 security, media, range, XSS, proxy, SEO, and recovery checks PASSED.');
   } finally {
     server.kill('SIGTERM');
     fs.rmSync(tmpDir, { recursive: true, force: true });
