@@ -1,22 +1,22 @@
 ---
-title: "snarx: Local AI Sandbox"
+title: "snarx: Local MCP Sandbox"
 topic: "Security"
 publishedAt: "2026-11-25T18:11"
 readTime: "1 min read"
-excerpt: "A local-first firewall and Linux sandbox that sits between coding agents and MCP servers so untrusted tools stay contained."
+excerpt: "A local firewall, Linux sandbox, and trace viewer for checking and limiting what MCP tools can access."
 coverImage: "/images/projects/snarx.webp"
 coverAlt: "snarx offline trace and policy inspector showing declarative firewall rules."
 featured: false
 ---
 
-AI coding agents and MCP servers run directly on your laptop, often with access to your `.env` files, SSH keys, and shell. I started [snarx](https://github.com/Auvryy/snarx) to put a safety fence around them without sending logs to any cloud service.
+When coding tools connect to local MCP servers, those servers can sometimes reach local files like `.env` files, SSH keys, or shell commands. I built [snarx](https://github.com/Auvryy/snarx) as a local tool to check and restrict that access without sending logs to any cloud service.
 
-It is a hybrid TypeScript and Rust project with three main pieces:
+It is built with TypeScript and Rust and has three main parts:
 
-- **MCP firewall** that inspects tool messages before forwarding, catches hidden Unicode prompt injections, blocks credential-path reads, and stops sudden tool-definition changes
-- **Linux sandbox** using Bubblewrap (`bwrap`) and Landlock with scrubbed environment variables and no network access by default
-- **Offline browser inspector** that lets you drop in a signed `.snarx` trace file and check what happened right in your browser
+- **MCP firewall** that checks tool requests before forwarding them, strips hidden Unicode text injections, blocks reads to common credential paths, and catches mid-session changes to tool definitions
+- **Linux sandbox** using Bubblewrap (`bwrap`) and Landlock with cleared environment variables and no network access by default
+- **Offline trace viewer** that lets you inspect signed `.snarx` session files directly in the browser
 
-The Linux sandbox fails closed, and the default enforce mode blocks credential reads and mid-session tool changes while stripping hidden Unicode injections and alerting on runaway error loops.
+The Linux sandbox is designed to fail closed, and the default enforce mode blocks credential path reads and unexpected tool changes while alerting on repeated error loops.
 
-[button label="View on GitHub" url="https://github.com/Auvryy/snarx" eyebrow="Source Code" text="Explore the snarx MCP firewall, Linux sandbox, and offline trace inspector."]
+[button label="View on GitHub" url="https://github.com/Auvryy/snarx" eyebrow="Source Code" text="View the snarx MCP firewall, Linux sandbox, and trace viewer repository."]

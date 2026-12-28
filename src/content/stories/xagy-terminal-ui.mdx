@@ -1,30 +1,30 @@
 ---
 title: "xagy:"
-titleItalic: "Lighter Terminal UI"
+titleItalic: "Terminal UI for agy"
 topic: "Tooling"
 publishedAt: "2026-12-03T11:49"
 readTime: "1 min read"
-excerpt: "I built a Rust terminal interface for Antigravity CLI with side panels, a real diff view, themes, and optional Vim mode."
+excerpt: "A Rust terminal interface for Antigravity CLI with side panels, a diff viewer, custom themes, and optional Vim mode."
 coverImage: "/images/projects/xagy.webp"
 coverAlt: "xagy terminal interface showing the pixel logo, side panels for thinking and tools, and prompt input."
 featured: true
 featuredOrder: 3
 ---
 
-I spend most of my day inside a terminal on Arch Linux, so I built [xagy](https://github.com/Auvryy/xagy) as a cleaner interface for Antigravity CLI (`agy`).
+I spend a lot of time working in the terminal, so I built [xagy](https://github.com/Auvryy/xagy) as an alternative terminal interface for Antigravity CLI (`agy`).
 
-xagy does not replace `agy` or change how its models answer—it runs `agy acp` in the background and splits your chat, thinking, tool calls, and changed files into clear panels so long coding sessions stay easy to follow.
+xagy is only a UI wrapper—it runs `agy acp` in the background and does not change how `agy` or its models work. It separates your chat, thinking steps, tool calls, and changed files into clear panels so longer coding sessions are easier to read.
 
 ![xagy live terminal demo](/images/projects/xagy-demo.mp4)
 
-## What I use every day
+## Main features
 
-- **Side panels** for live thinking, tool calls, changed files, and activity
-- **Diff view** with unified or side-by-side mode, file filtering, and inline review comments
-- **Shell commands** (`!command`) and background tasks right inside the same window
-- **Past chats** with `/resume` search, favorites, and `/fork` when I want to try another direction
-- **Optional Vim mode**, mouse scrolling, image paste (`Ctrl+V`), and custom themes
+- **Side panels** for thinking steps, tool calls, changed files, and activity
+- **Diff viewer** with unified or side-by-side mode, file filters, and inline review comments
+- **Shell commands** (`!command`) and background tasks in the same window
+- **Past chats** with `/resume` search, favorites, and `/fork` to branch from an earlier turn
+- **Navigation and themes** including mouse scrolling, clickable file and URL links, image paste (`Ctrl+V`), custom themes, and optional Vim mode
 
-It started as a personal itch, and it quickly became the tool I keep open on my main monitor every single day.
+Building it in Rust with Ratatui made it fast to use and easy to customize for daily coding work.
 
-[button label="View on GitHub" url="https://github.com/Auvryy/xagy" eyebrow="Source Code" text="Browse the xagy Rust terminal UI, diff viewer, and theme setup."]
+[button label="View on GitHub" url="https://github.com/Auvryy/xagy" eyebrow="Source Code" text="View the xagy Rust terminal UI repository."]

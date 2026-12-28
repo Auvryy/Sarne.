@@ -1,24 +1,24 @@
 ---
-title: "SuriOS: Mapping Road Hazards"
+title: "SuriOS: Road Hazard Map"
 topic: "Systems"
 publishedAt: "2026-10-20T12:50"
 readTime: "1 min read"
-excerpt: "A community map for documenting damaged roads and local infrastructure across local communities with clear public updates."
+excerpt: "A web map for logging damaged roads and local infrastructure issues with photo checks and status updates."
 coverImage: "/images/projects/surios.webp"
 coverAlt: "SuriOS hazard map showing color-coded road safety pins across a local community."
 featured: false
 ---
 
-[SuriOS](https://github.com/Auvryy/surios-ai) (from the Tagalog word *suri*, meaning to inspect) started as a way for people in the community to document broken roads, drainage issues, streetlights, and other everyday public hazards on one shared map.
+[SuriOS](https://github.com/Auvryy/surios-ai) (from the Tagalog word *suri*, meaning to inspect) is a web app for logging damaged roads, drainage issues, broken streetlights, and other public infrastructure problems on a shared map.
 
-I built the interface in SvelteKit with flat matte surfaces, clean 1px borders, and color-coded severity pins so the map stays easy to read even when reports overlap.
+I built the frontend with SvelteKit and Leaflet, using simple borders and color-coded pins so the map stays easy to read when many reports sit close together.
 
-## How it keeps reports useful
+## How reports are organized
 
-- Photos are checked against what is actually visible instead of trusting guesses alone
-- Nearby reports only merge when the location and evidence point to the same hazard
-- Official progress updates can link directly to photos, budgets, and explanations
+- Uploaded photos are checked for visible damage to help estimate severity
+- Nearby reports are grouped when the location and photos point to the same issue
+- Status updates can attach follow-up photos and notes so progress stays easy to follow
 
-Seeing real local streets and barangay names inside a tool I wrote made the whole project feel grounded from day one.
+Building it around real local streets and map pins made it a useful exercise in combining mapping, forms, and image checks in one app.
 
-[button label="View on GitHub" url="https://github.com/Auvryy/surios-ai" eyebrow="Source Code" text="Explore the SuriOS SvelteKit hazard map and community reporting repo."]
+[button label="View on GitHub" url="https://github.com/Auvryy/surios-ai" eyebrow="Source Code" text="View the SuriOS SvelteKit map and reporting repository."]
