@@ -242,6 +242,34 @@ function getExpectedOrigins(request: Request): Set<string> {
   return origins;
 }
 
+export function resolvePublicOrigin(request: Request, fallbackOrigin: string): string {
+  const configuredOrigin = getPublicOrigin();
+  if (configuredOrigin) return configuredOrigin;
+
+  const scheme = isHttpsRequest(request) ? 'https' : 'http';
+  const directHost = request.headers.get('host')?.trim().toLowerCase() || '';
+
+  if (trustProxy()) {
+    const forwardedHost = request.headers.get('x-forwarded-host');
+    if (forwardedHost) {
+      const parts = forwardedHost
+        .split(',')
+        .map((p) => p.trim().toLowerCase())
+        .filter(Boolean);
+      const candidate = parts[parts.length - 1];
+      if (candidate && isValidHostHeader(candidate)) {
+        return `${scheme}://${candidate}`;
+      }
+    }
+  }
+
+  if (directHost && isValidHostHeader(directHost)) {
+    return `${scheme}://${directHost}`;
+  }
+
+  return fallbackOrigin.replace(/\/+$/, '');
+}
+
 export function verifySameOrigin(request: Request): boolean {
   const expectedOrigins = getExpectedOrigins(request);
   const origin = request.headers.get('origin');

@@ -8,11 +8,13 @@ import SearchModal from '../components/SearchModal.svelte';
 import { getTopicCounts } from '../lib/stories';
 import { listPublishedSummaries } from '../lib/server/storiesRepo';
 import { getSiteSettings } from '../lib/server/settingsRepo';
+import { resolvePublicOrigin } from '../lib/server/security';
 
 interface Props {
   title?: string;
   description?: string;
   ogImage?: string;
+  ogType?: 'website' | 'article';
 }
 
 const settings = getSiteSettings();
@@ -24,10 +26,13 @@ const {
   title = settings.siteName,
   description = settings.description,
   ogImage = allStories[0]?.coverImage || '/images/projects/formue-workbench.png',
+  ogType = 'website',
 } = Astro.props;
 
+const siteOrigin = resolvePublicOrigin(Astro.request, Astro.url.origin);
+const canonicalUrl = new URL(currentPath, siteOrigin).href;
 const resolvedOgImage = ogImage.startsWith('/')
-  ? new URL(ogImage, Astro.url.origin).href
+  ? new URL(ogImage, siteOrigin).href
   : ogImage;
 const fullTitle =
   title === settings.siteName ? `${settings.siteName} — Personal Editorial Journal` : `${title} · ${settings.siteName}`;
@@ -41,9 +46,18 @@ const isAdminSession = Boolean(Astro.locals.session);
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:site_name" content={settings.siteName} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={resolvedOgImage} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={resolvedOgImage} />
+    <link rel="alternate" type="application/rss+xml" title={`${settings.siteName} RSS Feed`} href={`${siteOrigin}/rss.xml`} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

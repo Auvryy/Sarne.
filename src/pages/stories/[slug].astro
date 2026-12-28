@@ -74,7 +74,7 @@ const related = story
     </section>
   </BaseLayout>
 ) : (
-<BaseLayout title={story.fullTitle} description={story.excerpt} ogImage={story.coverImage}>
+<BaseLayout title={story.fullTitle} description={story.excerpt} ogImage={story.coverImage} ogType="article">
   <ArticleRail client:load slug={story.slug} title={story.fullTitle} />
 
   {isDraft && (
