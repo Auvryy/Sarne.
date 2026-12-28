@@ -199,7 +199,7 @@ async function main() {
   const existing = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : '';
   const updates = {
     ADMIN_USERNAME: username,
-    ADMIN_PASSWORD_HASH: passwordHash,
+    ADMIN_PASSWORD_HASH: `'${passwordHash}'`,
     SESSION_SECRET: sessionSecret,
   };
 

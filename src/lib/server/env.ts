@@ -73,9 +73,21 @@ export function getTrustProxyHops(): number {
   return Math.min(Math.max(raw, 1), 5);
 }
 
+function stripOuterQuotes(raw: string): string {
+  const trimmed = raw.trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith("'") && trimmed.endsWith("'")) ||
+      (trimmed.startsWith('"') && trimmed.endsWith('"')))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 export function getPublicOrigin(): string {
   loadDotEnvIfPresent();
-  const raw = (process.env.PUBLIC_ORIGIN || '').trim();
+  const raw = stripOuterQuotes(process.env.PUBLIC_ORIGIN || '');
   if (!raw) return '';
   try {
     const parsed = new URL(raw);
@@ -95,9 +107,9 @@ export interface AdminConfig {
 
 export function getAdminConfig(): AdminConfig {
   loadDotEnvIfPresent();
-  const username = (process.env.ADMIN_USERNAME || '').trim();
-  const passwordHash = (process.env.ADMIN_PASSWORD_HASH || '').trim();
-  const sessionSecret = (process.env.SESSION_SECRET || '').trim();
+  const username = stripOuterQuotes(process.env.ADMIN_USERNAME || '');
+  const passwordHash = stripOuterQuotes(process.env.ADMIN_PASSWORD_HASH || '');
+  const sessionSecret = stripOuterQuotes(process.env.SESSION_SECRET || '');
 
   const validHash = /^scrypt\$[0-9a-f]{32}\$[0-9a-f]{128}$/i.test(passwordHash);
   const validSecret = sessionSecret.length >= 32;
