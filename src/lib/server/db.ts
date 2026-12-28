@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -143,91 +144,121 @@ const SEEDED_STORY_SLUGS = [
   'zeezty-drink-shop',
 ] as const;
 
-const SEEDED_BODY_CORRECTIONS: Record<string, ReadonlyArray<readonly [string, string]>> = {
-  'bagooph-marketplace': [
-    [
-      'separate Flutter mobile apps for riders and logistics staff.',
-      'separate Flutter mobile apps for buyers, riders, and logistics staff.',
-    ],
-    [
-      'text="Explore the BagooPH Laravel and Flutter platform repository."',
-      'text="Explore the BagooPH Laravel backend, React web portals, and mobile API repository."',
-    ],
-  ],
-  'snarx-mcp-sandbox': [
-    [
-      'Everything fails closed: if a tool tries something it should not do, it gets blocked right away.',
-      'The Linux sandbox fails closed, and the default enforce mode blocks credential reads and mid-session tool changes while stripping hidden Unicode injections and alerting on runaway error loops.',
-    ],
-  ],
-  'formue-design-workbench': [
-    [
-      'because I got tired of fixing the same layout mistakes over and over when asking coding agents to build a UI. The pages always worked, but the spacing, borders, and colors often felt loud or generic.',
-      'because I got tired of fixing the same layout mistakes—random purple buttons, cramped boxes, and inconsistent borders—when asking coding agents to build a UI.',
-    ],
-    [
-      'and the export step to work with zero sign-up.',
-      'and exporting specs and tokens to keep working with zero sign-up.',
-    ],
-  ],
+const PREVIOUS_SEED_BODY_HASHES: Record<string, readonly string[]> = {
+  'auvry-portfolio': ['2a29134d9f553309'],
+  'bagooph-marketplace': ['7025f85bf05330c6', '035f99225a5c6182'],
+  'formue-design-workbench': ['50b942d3f2da8f56', '0785d40237ab73d5'],
+  'snarx-mcp-sandbox': ['620cb139b53e0e33', 'e452311883c718e9'],
+  'starting-sarne': ['6e5cab12b13f071c'],
+  'surios-road-hazards': ['6375007909cdf611'],
+  'xagy-terminal-ui': ['a6621bdb99bfbc0b'],
+  'zeezty-drink-shop': ['88bbf3acf249ddbd'],
 };
 
-function estimateReadTime(markdown: string): string {
-  const words = markdown
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/^\s*\[(?:postcard|button\s+[^\]]+)\]\s*$/gim, ' ')
-    .replace(/[#>*_`[\]()!-]/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean).length;
-  const mins = Math.max(1, Math.round(words / 200));
-  return `${mins} min read`;
+const LEGACY_DEFAULT_SETTINGS: ReadonlyArray<readonly [string, string]> = [
+  [
+    'authorBio',
+    'I am Andy Sarne (@Auvryy), a developer from the Philippines. I build web apps, mobile platforms, and terminal tools on Arch Linux and Neovim.',
+  ],
+  ['authorRole', 'Developer & Builder'],
+];
+
+function shortBodyHash(markdown: string): string {
+  return crypto
+    .createHash('sha256')
+    .update(markdown.replace(/\r\n/g, '\n').trim())
+    .digest('hex')
+    .slice(0, 16);
 }
 
 function syncVerifiedSeedCorrections(db: DatabaseSync): void {
   const placeholders = SEEDED_STORY_SLUGS.map(() => '?').join(', ');
   const rows = db
-    .prepare(`SELECT slug, read_time, body_markdown FROM stories WHERE slug IN (${placeholders})`)
+    .prepare(`SELECT slug, body_markdown FROM stories WHERE slug IN (${placeholders})`)
     .all(...SEEDED_STORY_SLUGS) as Array<{
     slug: string;
-    read_time: string;
     body_markdown: string;
   }>;
 
-  const pending: Array<{ slug: string; body: string; readTime: string }> = [];
+  const storiesDir = path.resolve(process.cwd(), 'src/content/stories');
+  const pendingStories: Array<{
+    slug: string;
+    title: string;
+    titleItalic: string | null;
+    excerpt: string;
+    bodyMarkdown: string;
+    coverImage: string;
+    coverAlt: string;
+    readTime: string;
+  }> = [];
 
   for (const row of rows) {
-    let nextBody = row.body_markdown;
-    const corrections = SEEDED_BODY_CORRECTIONS[row.slug] ?? [];
-    for (const [oldText, newText] of corrections) {
-      if (nextBody.includes(oldText)) {
-        nextBody = nextBody.replace(oldText, newText);
-      }
-    }
+    const knownHashes = PREVIOUS_SEED_BODY_HASHES[row.slug];
+    if (!knownHashes || !knownHashes.includes(shortBodyHash(row.body_markdown))) continue;
 
-    const nextReadTime =
-      row.read_time === '2 min read' && estimateReadTime(nextBody) === '1 min read'
-        ? '1 min read'
-        : row.read_time;
+    const mdxPath = path.join(storiesDir, `${row.slug}.mdx`);
+    if (!fs.existsSync(mdxPath)) continue;
 
-    if (nextBody !== row.body_markdown || nextReadTime !== row.read_time) {
-      pending.push({ slug: row.slug, body: nextBody, readTime: nextReadTime });
+    const raw = fs.readFileSync(mdxPath, 'utf8');
+    const { data, body } = parseSimpleYamlFrontmatter(raw);
+    const cleanedBody = cleanSeedMarkdown(body);
+    const title = String(data.title || row.slug);
+
+    pendingStories.push({
+      slug: row.slug,
+      title,
+      titleItalic: data.titleItalic ? String(data.titleItalic) : null,
+      excerpt: String(data.excerpt || ''),
+      bodyMarkdown: cleanedBody,
+      coverImage: String(data.coverImage || '/images/projects/auvry-board.webp'),
+      coverAlt: String(data.coverAlt || `Cover image for ${title}.`),
+      readTime: String(data.readTime || '1 min read'),
+    });
+  }
+
+  const pendingSettingDeletes: Array<readonly [string, string]> = [];
+  const settingLookup = db.prepare('SELECT value FROM site_settings WHERE key = ?');
+  for (const [key, legacyValue] of LEGACY_DEFAULT_SETTINGS) {
+    const existing = settingLookup.get(key) as { value: string } | undefined;
+    if (existing && existing.value === legacyValue) {
+      pendingSettingDeletes.push([key, legacyValue]);
     }
   }
 
-  if (pending.length === 0) return;
+  if (pendingStories.length === 0 && pendingSettingDeletes.length === 0) return;
 
-  const update = db.prepare(`
+  const updateStory = db.prepare(`
     UPDATE stories
-    SET body_markdown = ?, read_time = ?, updated_at = ?
+    SET title = ?,
+        title_italic = ?,
+        excerpt = ?,
+        body_markdown = ?,
+        cover_image = ?,
+        cover_alt = ?,
+        read_time = ?,
+        updated_at = ?
     WHERE slug = ?
   `);
+  const deleteSetting = db.prepare('DELETE FROM site_settings WHERE key = ? AND value = ?');
   const now = new Date().toISOString();
 
   db.exec('BEGIN IMMEDIATE');
   try {
-    for (const item of pending) {
-      update.run(item.body, item.readTime, now, item.slug);
+    for (const item of pendingStories) {
+      updateStory.run(
+        item.title,
+        item.titleItalic,
+        item.excerpt,
+        item.bodyMarkdown,
+        item.coverImage,
+        item.coverAlt,
+        item.readTime,
+        now,
+        item.slug
+      );
+    }
+    for (const [key, legacyValue] of pendingSettingDeletes) {
+      deleteSetting.run(key, legacyValue);
     }
     db.exec('COMMIT');
   } catch (err) {
