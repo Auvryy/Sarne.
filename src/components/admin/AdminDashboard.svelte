@@ -48,8 +48,7 @@
       return (
         s.fullTitle.toLowerCase().includes(q) ||
         s.topic.toLowerCase().includes(q) ||
-        s.slug.toLowerCase().includes(q) ||
-        s.postcard.location.toLowerCase().includes(q)
+        s.slug.toLowerCase().includes(q)
       );
     });
   });
@@ -83,7 +82,6 @@
           coverAlt: story.coverAlt,
           featured: story.featured,
           featuredOrder: story.featuredOrder || null,
-          postcard: story.postcard,
         }),
       });
       const data = await safeJson<{ story: StoryRecord }>(res);
@@ -118,7 +116,6 @@
           coverAlt: story.coverAlt,
           featured: !story.featured,
           featuredOrder: !story.featured ? (story.featuredOrder || 1) : null,
-          postcard: story.postcard,
         }),
       });
       const data = await safeJson<{ story: StoryRecord }>(res);
@@ -233,7 +230,7 @@
     <input
       type="text"
       bind:value={query}
-      placeholder="Filter by title, topic, or location..."
+      placeholder="Filter by title, topic, or slug..."
       class="w-full sm:w-72 h-9 px-3.5 rounded-full bg-[#FFFFFF] border border-[#E7E5E4] text-[13px] text-[#18181B] placeholder:text-[#68686E] focus:outline-none focus:border-[#18181B]"
     />
   </div>
@@ -286,7 +283,7 @@
               </a>
 
               <p class="text-[12px] text-[#68686E] mt-1">
-                {story.formattedDateTime} · {story.readTime} · {story.postcard.location}
+                {story.formattedDateTime} · {story.readTime}
               </p>
             </div>
           </div>

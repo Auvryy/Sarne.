@@ -1,6 +1,5 @@
 <script lang="ts">
   import { TOPICS, type Topic } from '../../config/site';
-  import type { StampPalette, StorySummary } from '../../lib/stories';
   import type { StoryRecord } from '../../lib/server/storiesRepo';
   import type { MediaRecord } from '../../lib/server/uploads';
   import {
@@ -14,8 +13,6 @@
     uploadImageFile,
     uploadMediaFile,
   } from '../../lib/adminClient';
-  import { openPostcard } from '../../lib/readingList.svelte';
-  import { buildStampSvg, svgToDataUrl } from '../../lib/stamps';
 
   interface Props {
     initialStory?: StoryRecord | null;
@@ -23,18 +20,6 @@
   }
 
   let { initialStory = null, mediaItems = [] }: Props = $props();
-
-  const STAMP_PALETTES: StampPalette[] = [
-    'alpine',
-    'terracotta',
-    'coastal',
-    'ceramic',
-    'gallery',
-    'camera',
-    'morning',
-    'listening',
-    'botanical',
-  ];
 
   const PROJECT_COVERS = [
     '/images/projects/formue-workbench.png',
@@ -109,23 +94,19 @@
   let excerpt = $state(initialStory?.excerpt || '');
   let bodyMarkdown = $state(
     initialStory?.bodyMarkdown ||
-      'Write your essay here. Paste any screenshot directly into the editor to upload it.\n\n## Subheading\n\nContinue your thoughts...\n\n[postcard]'
+      'Write your essay here. Paste any screenshot directly into the editor to upload it.\n\n## Subheading\n\nContinue your thoughts...'
   );
   let coverImage = $state(initialStory?.coverImage || '/images/projects/formue-workbench.png');
   let coverAlt = $state(initialStory?.coverAlt || '');
   let featured = $state(initialStory?.featured || false);
   let featuredOrder = $state<number>(initialStory?.featuredOrder || 1);
 
-  let postcardLocation = $state(initialStory?.postcard.location || 'Philippines');
-  let postcardStampLabel = $state(initialStory?.postcard.stampLabel || 'SARNE');
-  let postcardStampPalette = $state<StampPalette>(
-    initialStory?.postcard.stampPalette || 'terracotta'
-  );
-  let postcardGreeting = $state(initialStory?.postcard.greeting || 'Hey there,');
-  let postcardNote = $state(
-    initialStory?.postcard.note || 'Thanks for reading about what I am building.'
-  );
-  let postcardSignature = $state(initialStory?.postcard.signature || '— Andy');
+  let btnLabel = $state('View on GitHub');
+  let btnUrl = $state('');
+  let btnEyebrow = $state('Source Code');
+  let btnText = $state('');
+  let btnError = $state('');
+  let btnLabelInput = $state<HTMLInputElement | null>(null);
 
   let mode = $state<'write' | 'preview'>('write');
   let previewHtml = $state('');
@@ -144,15 +125,13 @@
 
   const wordCount = $derived(
     bodyMarkdown
-      .replace(/\[postcard\]/gi, ' ')
+      .replace(/^\s*\[(?:postcard|button\s+[^\]]+)\]\s*$/gim, ' ')
       .trim()
       .split(/\s+/)
       .filter(Boolean).length
   );
   const readTime = $derived(`${Math.max(1, Math.round(wordCount / 200))} min read`);
-  const stampPreviewUrl = $derived(
-    svgToDataUrl(buildStampSvg(postcardStampLabel || 'SARNE', postcardStampPalette))
-  );
+  const btnPreviewIsExternal = $derived(/^https?:\/\//i.test(btnUrl.trim()));
 
   function autoSlug(value: string) {
     if (slugManuallyEdited) return;
@@ -200,12 +179,6 @@
       coverAlt,
       featured,
       featuredOrder,
-      postcardLocation,
-      postcardStampLabel,
-      postcardStampPalette,
-      postcardGreeting,
-      postcardNote,
-      postcardSignature,
     });
   }
 
@@ -230,14 +203,6 @@
       coverAlt: coverAlt.trim() || `Cover image for ${title.trim() || 'story'}`,
       featured,
       featuredOrder: featured ? orderVal : null,
-      postcard: {
-        location: postcardLocation.trim() || 'Elsewhere',
-        stampLabel: (postcardStampLabel.trim() || 'SARNE').toUpperCase().slice(0, 14),
-        stampPalette: postcardStampPalette,
-        greeting: postcardGreeting.trim() || 'Dear reader,',
-        note: postcardNote.trim() || 'A quiet note.',
-        signature: postcardSignature.trim() || '— Sarne',
-      },
     };
   }
 
@@ -302,7 +267,7 @@
       const res = await adminFetch('/api/admin/preview', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ markdown: bodyMarkdown, location: postcardLocation }),
+        body: JSON.stringify({ markdown: bodyMarkdown }),
       });
       const data = await safeJson<{ html: string }>(res);
       if (!res.ok || typeof data.html !== 'string') {
@@ -448,32 +413,58 @@
     void handleCoverUpload(file);
   }
 
-  function openLivePostcardPreview() {
-    const summary: StorySummary = {
-      slug: slug || 'preview',
-      title: title || 'Untitled Story',
-      titleItalic: titleItalic || undefined,
-      fullTitle: titleItalic ? `${title || 'Untitled Story'} ${titleItalic}` : title || 'Untitled Story',
-      topic,
-      publishedAt,
-      formattedDate: formatPreviewDate(publishDate),
-      formattedDateTime: `${formatPreviewDate(publishDate)} · ${publishTime}`,
-      readTime,
-      excerpt,
-      coverImage,
-      coverAlt: coverAlt || title || 'Cover image',
-      featured,
-      featuredOrder: featured ? featuredOrder : undefined,
-      postcard: {
-        location: postcardLocation || 'Elsewhere',
-        stampLabel: (postcardStampLabel || 'SARNE').toUpperCase().slice(0, 14),
-        stampPalette: postcardStampPalette,
-        greeting: postcardGreeting || 'Dear reader,',
-        note: postcardNote || 'A quiet note.',
-        signature: postcardSignature || '— Sarne',
-      },
-    };
-    openPostcard(summary);
+  function sanitizeShortcodeAttr(val: string, maxLen: number): string {
+    return val
+      .replaceAll('"', "'")
+      .replaceAll('[', '(')
+      .replaceAll(']', ')')
+      .replace(/[\r\n]+/g, ' ')
+      .trim()
+      .slice(0, maxLen);
+  }
+
+  function isValidButtonUrl(raw: string): boolean {
+    if (!raw || /[\s\\]|[\u0000-\u001f]/.test(raw)) return false;
+    if (raw.startsWith('/')) {
+      return !raw.startsWith('//') && !raw.startsWith('/\\');
+    }
+    try {
+      const parsed = new URL(raw);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }
+
+  function insertLinkButton() {
+    btnError = '';
+    const label = sanitizeShortcodeAttr(btnLabel, 80);
+    const rawUrl = btnUrl.trim();
+    const eyebrow = sanitizeShortcodeAttr(btnEyebrow, 60);
+    const text = sanitizeShortcodeAttr(btnText, 200);
+
+    if (!label) {
+      btnError = 'Enter a button label.';
+      return;
+    }
+    if (!isValidButtonUrl(rawUrl)) {
+      btnError = 'Enter a valid https://, http://, or / path URL.';
+      return;
+    }
+
+    const attrs = [`label="${label}"`, `url="${sanitizeShortcodeAttr(rawUrl, 400)}"`];
+    if (eyebrow) attrs.push(`eyebrow="${eyebrow}"`);
+    if (text) attrs.push(`text="${text}"`);
+
+    mode = 'write';
+    insertAtCaret(`\n\n[button ${attrs.join(' ')}]\n\n`);
+    flashMessage('Link button inserted.');
+  }
+
+  function focusButtonBuilder() {
+    btnError = '';
+    btnLabelInput?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    btnLabelInput?.focus();
   }
 
   function selectFromLibrary(url: string, label?: string) {
@@ -486,14 +477,6 @@
       insertAtCaret(`\n\n![${alt}](${url})\n\n`);
     }
     libraryOpen = false;
-  }
-
-  function handlePreviewClick(event: MouseEvent) {
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('[data-open-postcard]')) {
-      event.preventDefault();
-      openLivePostcardPreview();
-    }
   }
 
   $effect(() => {
@@ -794,10 +777,10 @@
             </button>
             <button
               type="button"
-              onclick={() => insertAtCaret('\n\n[postcard]\n\n')}
+              onclick={focusButtonBuilder}
               class="h-8 px-2.5 rounded-lg text-[12px] font-medium text-[#1E2E42] bg-[#FCF8F0] border border-[#E7E5E4] hover:border-[#18181B] cursor-pointer ml-auto"
             >
-              + Postcard block
+              + Button
             </button>
           </div>
 
@@ -830,11 +813,7 @@
             <img src={coverImage} alt={coverAlt || 'Cover'} class="w-full h-full object-cover" />
           </div>
 
-          <div
-            class="max-w-[640px] mx-auto mt-10 editorial-prose"
-            role="presentation"
-            onclick={handlePreviewClick}
-          >
+          <div class="max-w-[640px] mx-auto mt-10 editorial-prose">
             {#if previewLoading}
               <p class="text-[#68686E] font-sans text-[14px]">Rendering sanitized preview...</p>
             {:else}
@@ -845,7 +824,7 @@
       {/if}
     </div>
 
-    <!-- Right Column: Metadata + Postcard Studio -->
+    <!-- Right Column: Metadata + Link Button Builder -->
     <aside class="space-y-6">
       <!-- Publishing Details -->
       <section class="rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF] p-5 space-y-4">
@@ -929,103 +908,94 @@
         </div>
       </section>
 
-      <!-- Live Postcard Studio -->
+      <!-- Link Button Builder -->
       <section class="rounded-2xl border border-[#E7E5E4] bg-[#FCF8F0] p-5 space-y-4">
-        <div class="flex items-start justify-between gap-3">
-          <div>
-            <h2 class="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#68686E]">
-              Postcard Studio
-            </h2>
-            <p class="text-[12px] text-[#52525B] mt-0.5">
-              Customize the stamp &amp; note for this story.
-            </p>
-          </div>
-          <img
-            src={stampPreviewUrl}
-            alt="Postage stamp preview"
-            class="w-12 rotate-[6deg] drop-shadow-sm shrink-0"
+        <div>
+          <h2 class="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#68686E]">
+            Link Button
+          </h2>
+          <p class="text-[12px] text-[#52525B] mt-0.5">
+            Insert a clean callout button linking to GitHub or a live site.
+          </p>
+        </div>
+
+        <div>
+          <label for="btn-label" class="block text-[12px] font-medium text-[#1E2E42] mb-1">Button label</label>
+          <input
+            bind:this={btnLabelInput}
+            id="btn-label"
+            type="text"
+            maxlength="80"
+            bind:value={btnLabel}
+            placeholder="View on GitHub"
+            class="w-full h-9 px-3 rounded-lg border border-[#E7E5E4] bg-[#FFFFFF] text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
           />
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="pc-loc" class="block text-[12px] font-medium text-[#1E2E42] mb-1">Posted from</label>
-            <input
-              id="pc-loc"
-              type="text"
-              bind:value={postcardLocation}
-              class="w-full h-9 px-3 rounded-lg border border-[#E7E5E4] bg-[#FFFFFF] text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
-            />
-          </div>
-          <div>
-            <label for="pc-label" class="block text-[12px] font-medium text-[#1E2E42] mb-1">Stamp label</label>
-            <input
-              id="pc-label"
-              type="text"
-              maxlength="14"
-              bind:value={postcardStampLabel}
-              class="w-full h-9 px-3 rounded-lg border border-[#E7E5E4] bg-[#FFFFFF] text-[13px] uppercase text-[#18181B] focus:outline-none focus:border-[#18181B]"
-            />
-          </div>
+        <div>
+          <label for="btn-url" class="block text-[12px] font-medium text-[#1E2E42] mb-1">URL</label>
+          <input
+            id="btn-url"
+            type="url"
+            maxlength="400"
+            bind:value={btnUrl}
+            placeholder="https://github.com/Auvryy/..."
+            class="w-full h-9 px-3 rounded-lg border border-[#E7E5E4] bg-[#FFFFFF] text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
+          />
         </div>
 
         <div>
-          <p class="text-[12px] font-medium text-[#1E2E42] mb-1.5">Stamp artwork</p>
-          <div class="grid grid-cols-3 gap-1.5">
-            {#each STAMP_PALETTES as pal}
-              <button
-                type="button"
-                onclick={() => (postcardStampPalette = pal)}
-                class={`h-8 rounded-lg text-[11px] font-medium capitalize cursor-pointer transition-colors ${
-                  postcardStampPalette === pal
-                    ? 'bg-[#18181B] text-[#FDFDFC]'
-                    : 'bg-[#FFFFFF] text-[#3F3F46] border border-[#E7E5E4] hover:border-[#18181B]'
-                }`}
-              >
-                {pal}
-              </button>
-            {/each}
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="pc-greet" class="block text-[12px] font-medium text-[#1E2E42] mb-1">Greeting</label>
-            <input
-              id="pc-greet"
-              type="text"
-              bind:value={postcardGreeting}
-              class="w-full h-9 px-3 rounded-lg border border-[#E7E5E4] bg-[#FFFFFF] text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
-            />
-          </div>
-          <div>
-            <label for="pc-sig" class="block text-[12px] font-medium text-[#1E2E42] mb-1">Signature</label>
-            <input
-              id="pc-sig"
-              type="text"
-              bind:value={postcardSignature}
-              class="w-full h-9 px-3 rounded-lg border border-[#E7E5E4] bg-[#FFFFFF] text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
-            />
-          </div>
+          <label for="btn-eyebrow" class="block text-[12px] font-medium text-[#1E2E42] mb-1">Small label (optional)</label>
+          <input
+            id="btn-eyebrow"
+            type="text"
+            maxlength="60"
+            bind:value={btnEyebrow}
+            placeholder="Source Code"
+            class="w-full h-9 px-3 rounded-lg border border-[#E7E5E4] bg-[#FFFFFF] text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
+          />
         </div>
 
         <div>
-          <label for="pc-note" class="block text-[12px] font-medium text-[#1E2E42] mb-1">Postcard note</label>
-          <textarea
-            id="pc-note"
-            rows="3"
-            maxlength="360"
-            bind:value={postcardNote}
-            class="w-full px-3 py-2 rounded-lg border border-[#E7E5E4] bg-[#FFFFFF] font-serif italic text-[15px] leading-snug text-[#1E2E42] focus:outline-none focus:border-[#18181B]"
-          ></textarea>
+          <label for="btn-text" class="block text-[12px] font-medium text-[#1E2E42] mb-1">Caption (optional)</label>
+          <input
+            id="btn-text"
+            type="text"
+            maxlength="200"
+            bind:value={btnText}
+            placeholder="Explore the repository and notes."
+            class="w-full h-9 px-3 rounded-lg border border-[#E7E5E4] bg-[#FFFFFF] font-serif italic text-[14px] text-[#1E2E42] focus:outline-none focus:border-[#18181B]"
+          />
         </div>
+
+        {#if btnEyebrow.trim() || btnText.trim()}
+          <div class="rounded-xl border border-[#E7E5E4] bg-[#FFFFFF] p-3.5 space-y-2.5">
+            {#if btnEyebrow.trim()}
+              <p class="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#68686E]">
+                {btnEyebrow.trim()}
+              </p>
+            {/if}
+            {#if btnText.trim()}
+              <p class="font-serif italic text-[16px] leading-snug text-[#1E2E42]">
+                {btnText.trim()}
+              </p>
+            {/if}
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#18181B] text-[#FDFDFC] px-4 h-8 text-[12px] font-medium">
+              {btnLabel.trim() || 'Button'}{btnPreviewIsExternal ? ' ↗' : ' →'}
+            </span>
+          </div>
+        {/if}
+
+        {#if btnError}
+          <p class="text-[12px] text-[#8F3524]" role="alert">{btnError}</p>
+        {/if}
 
         <button
           type="button"
-          onclick={openLivePostcardPreview}
+          onclick={insertLinkButton}
           class="w-full h-10 rounded-full bg-[#18181B] text-[#FDFDFC] text-[13px] font-medium hover:opacity-88 transition-opacity cursor-pointer"
         >
-          Preview 3D Postcard
+          Insert into story
         </button>
       </section>
     </aside>
