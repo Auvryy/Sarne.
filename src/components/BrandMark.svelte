@@ -18,5 +18,5 @@
   class={className}
   aria-hidden="true"
 >
-  <path d={BRAND_MARK_PATH} fill="currentColor" />
+  <path d={BRAND_MARK_PATH} fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" />
 </svg>
