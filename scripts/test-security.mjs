@@ -172,14 +172,6 @@ async function run() {
       coverImage: '/images/projects/formue-workbench.png',
       coverAlt: 'Formue workbench screenshot',
       featured: false,
-      postcard: {
-        location: 'Philippines',
-        stampLabel: 'TEST',
-        stampPalette: 'alpine',
-        greeting: 'Hey there,',
-        note: 'Safe note.',
-        signature: '— Andy',
-      },
     };
 
     const createRes = await fetch(`${BASE}/api/admin/stories`, {
@@ -394,16 +386,13 @@ async function run() {
     assert.equal(badCookieApi.status, 401, 'Malformed Cookie on admin API must return 401');
     console.log('✓ 12. Malformed Cookie header handled without 500 crash');
 
-    // 13. Stored </script> breakout inside JSON payload is escaped
+    // 13. Stored </script> breakout inside story content is escaped
     const breakoutPayload = {
       ...draftPayload,
       title: 'Escape </script><script>alert(77)</script> Test',
       excerpt: 'Contains </script> safely.',
+      bodyMarkdown: 'Body </script><script>alert(77)</script> text.',
       status: 'published',
-      postcard: {
-        ...draftPayload.postcard,
-        note: 'Note with </script> and & symbols.',
-      },
     };
     const breakoutRes = await fetch(`${BASE}/api/admin/stories`, {
       method: 'POST',
@@ -418,17 +407,12 @@ async function run() {
     assert.equal(breakoutRes.status, 201, 'Breakout test story must save');
     const { story: breakoutStory } = await breakoutRes.json();
     const breakoutHtml = await (await fetch(`${BASE}/stories/${breakoutStory.slug}`)).text();
-    const payloadMatch = breakoutHtml.match(
-      /<script id="sarne-story-payload" type="application\/json">([\s\S]*?)<\/script>/
-    );
-    assert.ok(payloadMatch, 'Story JSON script tag must exist intact');
-    assert.ok(!payloadMatch[1].includes('</script>'), 'JSON payload must not contain raw </script>');
-    assert.ok(payloadMatch[1].includes('\\u003c/script\\u003e'), 'JSON payload must escape < and >');
-    const parsedBack = JSON.parse(payloadMatch[1]);
-    assert.equal(parsedBack.title, breakoutPayload.title, 'Escaped JSON must parse back faithfully');
-    console.log('✓ 13. Stored </script> JSON payload breakout escaped safely');
+    const withoutMetaContent = breakoutHtml.replace(/<meta\b[^>]*\bcontent="[^"]*"[^>]*>/gi, '');
+    assert.ok(!withoutMetaContent.includes('<script>alert(77)</script>'), 'Raw injected script must never render outside quoted meta attributes');
+    assert.ok(!breakoutHtml.includes('id="sarne-story-payload"'), 'Legacy postcard payload script must be removed');
+    console.log('✓ 13. Stored </script> breakout escaped and postcard payload removed');
 
-    // 14. Postcard token spoofing and fenced code blocks stay safe
+    // 14. Safe [button ...] link callouts, legacy [postcard] stripping, and code fence integrity
     const spoofPreviewRes = await fetch(`${BASE}/api/admin/preview`, {
       method: 'POST',
       headers: {
@@ -439,30 +423,35 @@ async function run() {
       },
       body: JSON.stringify({
         markdown: [
-          '![SARNE_POSTCARD_CALLOUT_SLOT](/images/projects/xagy.webp)',
+          '[button label="View on GitHub" url="https://github.com/Auvryy/snarx" eyebrow="Source $&" text="Safe link callout."]',
+          '',
+          '[button label="XSS" url="javascript:alert(1)"]',
+          '',
+          '[button label="Proto" url="//evil.example/x"]',
+          '',
+          '[postcard]',
           '',
           '```md',
           '[postcard]',
-          '![Demo](/uploads/example.mp4)',
+          '[button label="Literal" url="https://example.com"]',
           '```',
-          '',
-          '[postcard]',
         ].join('\n'),
-        location: 'Manila $& Test',
       }),
     });
-    assert.equal(spoofPreviewRes.status, 200, 'Spoof preview must return 200');
+    assert.equal(spoofPreviewRes.status, 200, 'Preview must return 200');
     const spoofHtml = (await spoofPreviewRes.json()).html;
-    assert.ok(
-      spoofHtml.includes('alt="SARNE_POSTCARD_CALLOUT_SLOT"'),
-      'Legacy static token inside alt attribute must remain plain text'
-    );
+    assert.ok(spoofHtml.includes('data-link-callout'), 'Valid [button ...] must render data-link-callout');
+    assert.ok(spoofHtml.includes('href="https://github.com/Auvryy/snarx"'), 'Button href must match target URL');
+    assert.ok(spoofHtml.includes('target="_blank"') && spoofHtml.includes('rel="noopener noreferrer"'), 'External button must open safely');
+    assert.ok(spoofHtml.includes('Source $&amp;'), 'Dollar pattern in eyebrow must not be mangled');
+    assert.ok(!spoofHtml.includes('javascript:alert(1)'), 'javascript: button URL must be blocked');
+    assert.ok(!spoofHtml.includes('//evil.example/x'), 'Protocol-relative button URL must be blocked');
+    assert.equal((spoofHtml.match(/data-link-callout/g) || []).length, 1, 'Only the single valid [button] should render');
     assert.ok(spoofHtml.includes('<pre><code class="language-md">'), 'Fenced code block must stay intact');
-    assert.ok(spoofHtml.includes('[postcard]'), 'Literal [postcard] inside code fence must not be expanded');
-    assert.ok(spoofHtml.includes('Manila $&amp; Test'), 'Dollar pattern in location must not be mangled');
-    const calloutCount = (spoofHtml.match(/data-postcard-callout/g) || []).length;
-    assert.equal(calloutCount, 1, 'Only standalone [postcard] outside fences should expand');
-    console.log('✓ 14. Postcard token spoofing and code fence integrity verified');
+    assert.ok(spoofHtml.includes('[postcard]'), 'Literal [postcard] inside code fence must stay literal');
+    assert.equal((spoofHtml.match(/\[postcard\]/g) || []).length, 1, 'Legacy [postcard] outside code fences must be stripped');
+    assert.ok(spoofHtml.includes('[button label=&quot;Literal&quot;') || spoofHtml.includes('[button label="Literal"'), 'Literal [button] inside code fence must stay literal');
+    console.log('✓ 14. [button] callout sanitization, legacy [postcard] stripping, and code fences verified');
 
     // 15. JSON null, oversized body (413), and non-JSON Content-Type (415)
     const nullPreview = await fetch(`${BASE}/api/admin/preview`, {
