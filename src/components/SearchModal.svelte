@@ -214,7 +214,7 @@
         {#if displayedResults.length === 0}
           <div class="py-10 text-center">
             <p class="font-serif text-[20px] text-[#18181B]">
-              {searching ? 'Searching essays…' : 'No matching stories'}
+              {searching ? 'Searching stories…' : 'No matching stories'}
             </p>
             <p class="text-[14px] text-[#68686E] mt-1">
               {searching ? 'Checking full article text.' : 'Try searching for a keyword or topic.'}

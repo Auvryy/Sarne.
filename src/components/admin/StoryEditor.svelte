@@ -26,7 +26,7 @@
     '/images/projects/formue-workbench.png',
     '/images/projects/formue-workbench-light.png',
     '/images/projects/formue-landing.png',
-    '/images/projects/formue-tokens.png',
+    '/images/projects/formue-kits.png',
     '/images/projects/auvry-desk.webp',
     '/images/projects/auvry-board.webp',
     '/images/projects/auvry-channel.webp',
@@ -746,7 +746,7 @@
             id="story-excerpt"
             rows="2"
             bind:value={excerpt}
-            placeholder="Two quiet sentences shown on the homepage feed and search results..."
+            placeholder="A short summary shown on the homepage and in search results..."
             class="w-full px-4 py-3 rounded-xl border border-[#E7E5E4] bg-[#FFFFFF] text-[16px] sm:text-[15px] leading-relaxed text-[#18181B] placeholder:text-[#68686E] focus:outline-none focus:border-[#18181B] resize-none"
           ></textarea>
         </div>

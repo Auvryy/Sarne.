@@ -119,7 +119,7 @@
             </div>
             <p class="font-serif text-[21px] text-[#18181B]">Nothing saved yet</p>
             <p class="text-[14px] text-[#68686E] mt-2 max-w-[260px] leading-relaxed">
-              Bookmark any story to keep it here for a quieter moment. Saved locally in your browser.
+              Bookmark any story to save it here for later. Saved locally in your browser.
             </p>
           </div>
         {:else}

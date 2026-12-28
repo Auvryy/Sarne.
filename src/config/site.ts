@@ -3,24 +3,24 @@ export const TOPICS = ['Design', 'Tooling', 'Security', 'Systems', 'Notes'] as c
 export type Topic = (typeof TOPICS)[number];
 
 export const TOPIC_DESCRIPTIONS: Record<Topic, string> = {
-  Design: 'Interfaces, small visual experiments, and web apps built to feel calm and clear.',
-  Tooling: 'Terminal apps and everyday utilities that make coding faster and simpler.',
-  Security: 'Local-first tools for keeping code, files, and AI agents inside safe limits.',
-  Systems: 'Full-stack apps, maps, and mobile platforms built for real everyday use.',
-  Notes: 'Short updates on how I build, learn, and put this journal together.',
+  Design: 'Websites, UI tools, and frontend projects.',
+  Tooling: 'Terminal apps and utilities for everyday coding.',
+  Security: 'Local tools for checking and limiting what coding tools can access.',
+  Systems: 'Full-stack web and mobile apps built for real workflows.',
+  Notes: 'Short updates about projects and how this blog works.',
 };
 
 export const SITE = {
   name: 'Sarne',
-  tagline: 'Notes on projects I build, things I learn, and how they turn out.',
+  tagline: 'Notes on projects I build and how they work.',
   description:
-    'Sarne — the personal journal of Andy Sarne covering web design, terminal tooling, security tools, and full-stack builds.',
+    'Sarne — personal blog of Andy Sarne covering web apps, terminal tools, security tools, and software projects.',
   copyright: '© 2026 Andy Sarne',
   author: {
     name: 'Andy Sarne',
-    role: 'Developer & Builder',
+    role: 'Software Developer',
     avatar: '/images/author-avatar.jpg',
-    bio: 'I am Andy Sarne (@Auvryy), a developer from the Philippines. I build web apps, mobile platforms, and terminal tools on Arch Linux and Neovim.',
+    bio: 'I am Andy Sarne (@Auvryy), a software developer from the Philippines. I build web apps, mobile apps, and developer tools.',
     location: 'Philippines',
     email: 'https://github.com/Auvryy',
   },
