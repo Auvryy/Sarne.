@@ -1,0 +1,13 @@
+.git
+.gitignore
+node_modules
+dist
+.astro
+data
+.env
+.env.*
+docs
+AGENTS.md
+qa-artifacts
+*.log
+.DS_Store

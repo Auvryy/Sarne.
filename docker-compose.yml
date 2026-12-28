@@ -1,0 +1,39 @@
+services:
+  sarne:
+    build: .
+    image: sarne-blog:local
+    container_name: sarne_web
+    restart: unless-stopped
+    init: true
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "4321"
+      DATA_DIR: "/app/data"
+    ports:
+      - "127.0.0.1:4321:4321"
+    volumes:
+      - ./data:/app/data
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - sarne_net
+
+  sarne-tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: sarne_tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: "${CLOUDFLARE_TUNNEL_TOKEN:-}"
+    depends_on:
+      sarne:
+        condition: service_healthy
+    networks:
+      - sarne_net
+
+networks:
+  sarne_net:
+    driver: bridge

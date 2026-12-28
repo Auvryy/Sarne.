@@ -35,6 +35,30 @@ npm run dev           # starts local dev server at http://localhost:4321
 | `npm run start` | Run the built production server |
 | `npm run test:security` | Run automated security, media, search, and backdating checks |
 
+## Docker
+
+1. Copy `.env.example` to `.env` (or generate hashed admin credentials with `npm run admin:setup -- --production --trust-proxy`). If Node 22+ is not installed on the host, build the image first and run the setup script inside the container:
+
+   ```bash
+   docker build -t sarne-blog:local .
+   docker run --rm -it -v "$PWD:/work" -w /work sarne-blog:local node /app/scripts/admin-setup.mjs --production --trust-proxy
+   ```
+
+2. Set `PUBLIC_ORIGIN` (for example `https://blog.yourdomain.com`) and, if using Cloudflare Tunnel, set `CLOUDFLARE_TUNNEL_TOKEN` in `.env`.
+3. Start the stack:
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+   To run only the blog container without the tunnel service:
+
+   ```bash
+   docker compose up -d --build sarne
+   ```
+
+When using Cloudflare Tunnel, route your public hostname to `http://sarne:4321`. SQLite data and uploaded media persist under `./data`.
+
 ## Project Structure
 
 ```text
