@@ -1,7 +1,6 @@
 <script lang="ts">
   import { TOPICS, topicToSlug, type Topic } from '../config/site';
   import {
-    OPEN_POSTCARD_EVENT,
     OPEN_READING_LIST_EVENT,
     OPEN_SEARCH_EVENT,
     openReadingList,
@@ -85,7 +84,6 @@
     window.addEventListener(READING_LIST_EVENT, sync);
     window.addEventListener(OPEN_SEARCH_EVENT, closeMenus);
     window.addEventListener(OPEN_READING_LIST_EVENT, closeMenus);
-    window.addEventListener(OPEN_POSTCARD_EVENT, closeMenus);
     window.addEventListener('storage', sync);
     window.addEventListener('keydown', onKeyDown);
     document.addEventListener('click', onDocClick);
@@ -94,7 +92,6 @@
       window.removeEventListener(READING_LIST_EVENT, sync);
       window.removeEventListener(OPEN_SEARCH_EVENT, closeMenus);
       window.removeEventListener(OPEN_READING_LIST_EVENT, closeMenus);
-      window.removeEventListener(OPEN_POSTCARD_EVENT, closeMenus);
       window.removeEventListener('storage', sync);
       window.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('click', onDocClick);

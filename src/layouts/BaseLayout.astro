@@ -2,7 +2,6 @@
 import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import PostcardHost from '../components/PostcardHost.svelte';
 import ReadingListDrawer from '../components/ReadingListDrawer.svelte';
 import SearchModal from '../components/SearchModal.svelte';
 import { getTopicCounts } from '../lib/stories';
@@ -75,7 +74,6 @@ const isAdminSession = Boolean(Astro.locals.session);
 
     <Footer siteName={settings.siteName} copyright={settings.copyright} showStudioLink={isAdminSession} />
 
-    <PostcardHost client:load />
     <ReadingListDrawer client:load stories={allStories} />
     <SearchModal client:load stories={allStories} />
   </body>

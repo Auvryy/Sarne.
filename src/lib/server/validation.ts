@@ -2,18 +2,6 @@ import { z } from 'astro:content';
 
 export const topicSchema = z.enum(['Design', 'Tooling', 'Security', 'Systems', 'Notes']);
 
-export const stampPaletteSchema = z.enum([
-  'alpine',
-  'terracotta',
-  'coastal',
-  'ceramic',
-  'gallery',
-  'camera',
-  'morning',
-  'listening',
-  'botanical',
-]);
-
 function isValidImageUrl(val: string): boolean {
   if (!val || /[\s\\]|[\u0000-\u001f]/.test(val)) return false;
   const pathOnly = val.split(/[?#]/, 1)[0]?.toLowerCase() || '';
@@ -93,14 +81,6 @@ export const storyInputSchema = z.object({
   coverAlt: z.string().trim().max(240).default(''),
   featured: z.boolean().default(false),
   featuredOrder: z.number().int().min(1).max(20).optional().nullable(),
-  postcard: z.object({
-    location: z.string().trim().min(1, 'Postcard location is required').max(80),
-    stampLabel: z.string().trim().min(1, 'Stamp label is required').max(14),
-    stampPalette: stampPaletteSchema,
-    greeting: z.string().trim().min(1).max(80).default('Hey there,'),
-    note: z.string().trim().min(1, 'Postcard note is required').max(360),
-    signature: z.string().trim().min(1).max(60).default('— Andy'),
-  }),
 });
 
 export const settingsInputSchema = z.object({

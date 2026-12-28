@@ -28,8 +28,7 @@
       (s) =>
         s.fullTitle.toLowerCase().includes(q) ||
         s.topic.toLowerCase().includes(q) ||
-        s.excerpt.toLowerCase().includes(q) ||
-        s.postcard.location.toLowerCase().includes(q)
+        s.excerpt.toLowerCase().includes(q)
     );
   });
 
@@ -162,7 +161,7 @@
           bind:this={inputEl}
           bind:value={query}
           type="text"
-          placeholder="Search stories, body text, topics, or postcard places..."
+          placeholder="Search stories, body text, or topics..."
           class="w-full bg-transparent text-[16px] text-[#18181B] placeholder:text-[#68686E] focus:outline-none"
         />
         {#if query}
@@ -207,7 +206,7 @@
               {searching ? 'Searching essays…' : 'No matching stories'}
             </p>
             <p class="text-[14px] text-[#68686E] mt-1">
-              {searching ? 'Checking full article text.' : 'Try searching for a keyword, topic, or city name.'}
+              {searching ? 'Checking full article text.' : 'Try searching for a keyword or topic.'}
             </p>
           </div>
         {:else}
@@ -230,7 +229,7 @@
                     <div class="flex items-center gap-2 text-[12px] text-[#68686E]">
                       <span class="font-medium text-[#18181B]">{story.topic}</span>
                       <span>·</span>
-                      <span class="truncate">{story.postcard.location}</span>
+                      <span class="truncate">{story.formattedDate}</span>
                     </div>
                     <p class="font-serif text-[19px] leading-snug text-[#18181B] truncate">
                       {story.fullTitle}

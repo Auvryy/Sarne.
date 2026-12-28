@@ -56,10 +56,11 @@ function parseSimpleYamlFrontmatter(raw: string): { data: Record<string, unknown
 }
 
 function cleanSeedMarkdown(body: string): string {
-  // Replace MDX component import and PostcardCallout JSX with clean [postcard] marker.
+  // Strip any legacy MDX postcard imports, JSX callouts, or standalone [postcard] markers.
   return body
     .replace(/^import\s+PostcardCallout\s+from\s+['"][^'"]+['"];\s*\r?\n?/gm, '')
-    .replace(/<PostcardCallout[\s\S]*?\/>/g, '\n[postcard]\n')
+    .replace(/<PostcardCallout[\s\S]*?\/>/g, '')
+    .replace(/^\s*\[postcard\]\s*$/gim, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
@@ -80,13 +81,11 @@ function seedStoriesIfEmpty(db: DatabaseSync): void {
     INSERT OR IGNORE INTO stories (
       id, slug, title, title_italic, topic, status, published_at, read_time,
       excerpt, body_markdown, cover_image, cover_alt, featured, featured_order,
-      postcard_location, postcard_stamp_label, postcard_stamp_palette,
-      postcard_greeting, postcard_note, postcard_signature, created_at, updated_at
+      created_at, updated_at
     ) VALUES (
       ?, ?, ?, ?, ?, 'published', ?, ?,
       ?, ?, ?, ?, ?, ?,
-      ?, ?, ?,
-      ?, ?, ?, ?, ?
+      ?, ?
     )
   `);
 
@@ -98,7 +97,6 @@ function seedStoriesIfEmpty(db: DatabaseSync): void {
       const slug = file.replace(/\.mdx?$/, '');
       const raw = fs.readFileSync(path.join(storiesDir, file), 'utf8');
       const { data, body } = parseSimpleYamlFrontmatter(raw);
-      const postcard = (data.postcard as Record<string, unknown> | undefined) ?? {};
       const rawDate = String(data.publishedAt || now.slice(0, 16)).trim();
       const fullMatch = rawDate.match(/^(\d{4}-\d{2}-\d{2})[T\s](\d{2}:\d{2})/);
       const publishedDate = fullMatch
@@ -119,12 +117,6 @@ function seedStoriesIfEmpty(db: DatabaseSync): void {
         String(data.coverAlt || `Cover image for ${String(data.title || slug)}.`),
         data.featured ? 1 : 0,
         typeof data.featuredOrder === 'number' ? data.featuredOrder : null,
-        String(postcard.location || 'Philippines'),
-        String(postcard.stampLabel || 'SARNE'),
-        String(postcard.stampPalette || 'alpine'),
-        String(postcard.greeting || 'Hey there,'),
-        String(postcard.note || 'Thanks for reading my notes on this project.'),
-        String(postcard.signature || '— Andy'),
         now,
         now
       );

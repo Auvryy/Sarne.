@@ -2,7 +2,6 @@
   import { topicToSlug } from '../config/site';
   import type { StorySummary } from '../lib/stories';
   import BrandMark from './BrandMark.svelte';
-  import StampBadge from './StampBadge.svelte';
 
   interface Props {
     stories: StorySummary[];
@@ -63,9 +62,6 @@
         class="pointer-events-none absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-[#18181B]/80 via-[#18181B]/32 to-transparent"
         aria-hidden="true"
       ></div>
-
-      <!-- Interactive Postage Stamp (top-right) -->
-      <StampBadge story={current} size="hero" />
 
       <!-- Spacer -->
       <div class="relative z-10 flex-1 flex flex-col justify-end px-6 sm:px-11 md:px-12 pb-6 sm:pb-10 pt-36">

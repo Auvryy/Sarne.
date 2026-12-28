@@ -2,6 +2,13 @@ import crypto from 'node:crypto';
 import { Marked } from 'marked';
 import sanitizeHtml from 'sanitize-html';
 
+interface LinkCalloutSpec {
+  label: string;
+  url: string;
+  eyebrow?: string;
+  text?: string;
+}
+
 function escapeHtml(text: string): string {
   return text
     .replaceAll('&', '&amp;')
@@ -16,59 +23,134 @@ function isSafeMediaSrc(src: string): boolean {
   return (src.startsWith('/') && !src.startsWith('//')) || /^https?:\/\//i.test(src);
 }
 
+function isSafeLinkUrl(href: string): boolean {
+  if (!href || /[\s\\]|[\u0000-\u001f]/.test(href)) return false;
+  if (href.startsWith('/')) {
+    return !href.startsWith('//') && !href.startsWith('/\\');
+  }
+  try {
+    const parsed = new URL(href);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 function isVideoSrc(src: string): boolean {
   const pathOnly = src.split(/[?#]/, 1)[0]?.toLowerCase() || '';
   return pathOnly.endsWith('.mp4') || pathOnly.endsWith('.webm');
 }
 
-function replacePostcardTokensOutsideCodeFences(markdown: string, token: string): string {
+function parseButtonShortcode(attrText: string): LinkCalloutSpec | null {
+  const attrs: Record<string, string> = Object.create(null);
+  const attrRegex = /([a-z]+)\s*=\s*"([^"]*)"/gi;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = attrRegex.exec(attrText)) !== null) {
+    const gap = attrText.slice(lastIndex, match.index);
+    if (gap.trim().length > 0) return null;
+    attrs[match[1].toLowerCase()] = match[2];
+    lastIndex = attrRegex.lastIndex;
+  }
+
+  if (attrText.slice(lastIndex).trim().length > 0) return null;
+
+  const label = (attrs.label || '').trim().slice(0, 80);
+  const url = (attrs.url || '').trim().slice(0, 400);
+  if (!label || !url || !isSafeLinkUrl(url)) return null;
+
+  const eyebrow = (attrs.eyebrow || '').trim().slice(0, 60) || undefined;
+  const text = (attrs.text || '').trim().slice(0, 200) || undefined;
+  return { label, url, eyebrow, text };
+}
+
+function prepareShortcodesOutsideCodeFences(markdown: string): {
+  prepared: string;
+  buttons: Map<string, LinkCalloutSpec>;
+} {
+  const prefix = `SARNE_BTN_${crypto.randomBytes(16).toString('hex')}`;
+  const buttons = new Map<string, LinkCalloutSpec>();
   const lines = (markdown || '').split(/\r?\n/);
   let inFence = false;
   let fenceChar = '';
   let fenceLen = 0;
+  let counter = 0;
 
-  return lines
-    .map((line) => {
-      const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/);
-      if (fenceMatch) {
-        const marker = fenceMatch[1];
-        if (!inFence) {
-          inFence = true;
-          fenceChar = marker[0];
-          fenceLen = marker.length;
-        } else if (marker[0] === fenceChar && marker.length >= fenceLen && /^\s*(`{3,}|~{3,})\s*$/.test(line)) {
-          inFence = false;
-          fenceChar = '';
-          fenceLen = 0;
-        }
-        return line;
-      }
-
-      if (!inFence && /^\s*\[postcard\]\s*$/i.test(line)) {
-        return `\n${token}\n`;
+  const out = lines.map((line) => {
+    const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/);
+    if (fenceMatch) {
+      const marker = fenceMatch[1];
+      if (!inFence) {
+        inFence = true;
+        fenceChar = marker[0];
+        fenceLen = marker.length;
+      } else if (
+        marker[0] === fenceChar &&
+        marker.length >= fenceLen &&
+        /^\s*(`{3,}|~{3,})\s*$/.test(line)
+      ) {
+        inFence = false;
+        fenceChar = '';
+        fenceLen = 0;
       }
       return line;
-    })
-    .join('\n');
+    }
+
+    if (inFence) return line;
+
+    if (/^\s*\[postcard\]\s*$/i.test(line)) {
+      return '';
+    }
+
+    const buttonMatch = line.match(/^\s*\[button\s+([^\]]+)\]\s*$/i);
+    if (buttonMatch) {
+      const parsed = parseButtonShortcode(buttonMatch[1]);
+      if (!parsed) return '';
+      const token = `${prefix}_${counter}`;
+      counter += 1;
+      buttons.set(token, parsed);
+      return `\n${token}\n`;
+    }
+
+    return line;
+  });
+
+  return { prepared: out.join('\n'), buttons };
 }
 
-function buildPostcardCalloutHtml(location?: string): string {
-  const loc = escapeHtml(location || 'This story');
-  return `<div class="my-10 rounded-2xl bg-[#FCF8F0] border border-[#E7E5E4] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 not-prose" data-postcard-callout>
-  <div>
-    <p class="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[#68686E]">Sarne Postcard · ${loc}</p>
-    <p class="font-serif italic text-[20px] leading-snug text-[#1E2E42] mt-1">Open the keepsake postcard from this story.</p>
+function buildLinkCalloutHtml(spec: LinkCalloutSpec): string {
+  const isExternal = /^https?:\/\//i.test(spec.url);
+  const safeUrl = escapeHtml(spec.url);
+  const safeLabel = escapeHtml(spec.label);
+  const extAttrs = isExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
+  const arrow = isExternal ? ' ↗' : ' →';
+  const buttonHtml = `<a href="${safeUrl}"${extAttrs} class="shrink-0 inline-flex items-center gap-2 rounded-full bg-[#18181B] text-[#FDFDFC] px-5 h-10 font-sans text-[13px] font-medium hover:opacity-88 transition-opacity w-fit">${safeLabel}${arrow}</a>`;
+
+  if (!spec.eyebrow && !spec.text) {
+    return `<div class="my-7 not-prose" data-link-callout>\n  ${buttonHtml}\n</div>`;
+  }
+
+  const eyebrowHtml = spec.eyebrow
+    ? `<p class="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[#68686E]">${escapeHtml(spec.eyebrow)}</p>`
+    : '';
+  const textHtml = spec.text
+    ? `<p class="font-serif italic text-[20px] leading-snug text-[#1E2E42]${spec.eyebrow ? ' mt-1' : ''}">${escapeHtml(spec.text)}</p>`
+    : '';
+
+  return `<div class="my-10 rounded-2xl bg-[#FCF8F0] border border-[#E7E5E4] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 not-prose" data-link-callout>
+  <div class="min-w-0">
+    ${eyebrowHtml}
+    ${textHtml}
   </div>
-  <button type="button" data-open-postcard class="shrink-0 inline-flex items-center gap-2 rounded-full bg-[#18181B] text-[#FDFDFC] px-5 h-10 font-sans text-[13px] font-medium hover:opacity-88 transition-opacity cursor-pointer w-fit">View &amp; download ↗</button>
+  ${buttonHtml}
 </div>`;
 }
 
 const ALLOWED_PRELOAD_VALUES = new Set(['none', 'metadata', 'auto']);
 
-export function renderSafeMarkdown(markdown: string, postcardLocation?: string): string {
-  // Use a cryptographically random per-render token so author input can never spoof or break attributes.
-  const token = `SARNE_PC_${crypto.randomBytes(16).toString('hex')}`;
-  const prepared = replacePostcardTokensOutsideCodeFences(markdown || '', token);
+export function renderSafeMarkdown(markdown: string): string {
+  const { prepared, buttons } = prepareShortcodesOutsideCodeFences(markdown || '');
 
   // Convert Markdown video links inside marked's image renderer so fenced/inline code blocks are untouched.
   const markedInstance = new Marked({
@@ -93,7 +175,7 @@ export function renderSafeMarkdown(markdown: string, postcardLocation?: string):
 
   const rawHtml = markedInstance.parse(prepared, { async: false }) as string;
 
-  const clean = sanitizeHtml(rawHtml, {
+  let clean = sanitizeHtml(rawHtml, {
     allowedTags: [
       'h2',
       'h3',
@@ -206,8 +288,11 @@ export function renderSafeMarkdown(markdown: string, postcardLocation?: string):
     },
   });
 
-  // Expand only standalone <p>token</p> paragraphs post-sanitization using a callback replacer.
-  return clean.replace(new RegExp(`<p>\\s*${token}\\s*</p>`, 'g'), () =>
-    buildPostcardCalloutHtml(postcardLocation)
-  );
+  for (const [token, spec] of buttons) {
+    clean = clean.replace(new RegExp(`<p>\\s*${token}\\s*</p>`, 'g'), () =>
+      buildLinkCalloutHtml(spec)
+    );
+  }
+
+  return clean;
 }

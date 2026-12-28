@@ -7,7 +7,6 @@ import {
   normalizePublishedAt,
 } from '../../lib/server/storiesRepo';
 import type { Topic } from '../../config/site';
-import type { StampPalette } from '../../lib/stories';
 
 interface SearchRow {
   slug: string;
@@ -22,18 +21,12 @@ interface SearchRow {
   cover_alt: string;
   featured: number;
   featured_order: number | null;
-  postcard_location: string;
-  postcard_stamp_label: string;
-  postcard_stamp_palette: StampPalette;
-  postcard_greeting: string;
-  postcard_note: string;
-  postcard_signature: string;
 }
 
 function stripMarkdown(md: string): string {
   return md
     .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/\[postcard\]/gi, ' ')
+    .replace(/^\s*\[(?:postcard|button\s+[^\]]+)\]\s*$/gim, ' ')
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/[#>*_`~]/g, ' ')
@@ -63,9 +56,7 @@ export const GET: APIRoute = async ({ url }) => {
       rows = db
         .prepare(
           `SELECT slug, title, title_italic, topic, published_at, read_time, excerpt,
-                  body_markdown, cover_image, cover_alt, featured, featured_order,
-                  postcard_location, postcard_stamp_label, postcard_stamp_palette,
-                  postcard_greeting, postcard_note, postcard_signature
+                  body_markdown, cover_image, cover_alt, featured, featured_order
            FROM stories
            WHERE status = 'published'
            ORDER BY published_at DESC, updated_at DESC
@@ -77,9 +68,7 @@ export const GET: APIRoute = async ({ url }) => {
       rows = db
         .prepare(
           `SELECT slug, title, title_italic, topic, published_at, read_time, excerpt,
-                  body_markdown, cover_image, cover_alt, featured, featured_order,
-                  postcard_location, postcard_stamp_label, postcard_stamp_palette,
-                  postcard_greeting, postcard_note, postcard_signature
+                  body_markdown, cover_image, cover_alt, featured, featured_order
            FROM stories
            WHERE status = 'published'
              AND (
@@ -87,19 +76,18 @@ export const GET: APIRoute = async ({ url }) => {
                OR LOWER(COALESCE(title_italic, '')) LIKE ? ESCAPE '\\'
                OR LOWER(topic) LIKE ? ESCAPE '\\'
                OR LOWER(excerpt) LIKE ? ESCAPE '\\'
-               OR LOWER(postcard_location) LIKE ? ESCAPE '\\'
                OR LOWER(body_markdown) LIKE ? ESCAPE '\\'
              )
            ORDER BY
              CASE
                WHEN LOWER(title) LIKE ? ESCAPE '\\' THEN 0
-               WHEN LOWER(topic) LIKE ? ESCAPE '\\' OR LOWER(postcard_location) LIKE ? ESCAPE '\\' THEN 1
+               WHEN LOWER(topic) LIKE ? ESCAPE '\\' THEN 1
                ELSE 2
              END,
              published_at DESC
            LIMIT 12`
         )
-        .all(q, q, q, q, q, q, q, q, q) as unknown as SearchRow[];
+        .all(q, q, q, q, q, q, q) as unknown as SearchRow[];
     }
   } catch {
     return new Response(JSON.stringify({ error: 'Search is temporarily unavailable.' }), {
@@ -136,14 +124,6 @@ export const GET: APIRoute = async ({ url }) => {
       coverAlt: row.cover_alt,
       featured: Boolean(row.featured),
       featuredOrder: row.featured_order ?? undefined,
-      postcard: {
-        location: row.postcard_location,
-        stampLabel: row.postcard_stamp_label,
-        stampPalette: row.postcard_stamp_palette,
-        greeting: row.postcard_greeting,
-        note: row.postcard_note,
-        signature: row.postcard_signature,
-      },
       snippet: bodySnippet,
     };
   });

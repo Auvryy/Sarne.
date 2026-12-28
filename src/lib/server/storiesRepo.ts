@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { Topic } from '../../config/site';
-import type { StampPalette, StorySummary } from '../stories';
+import type { StorySummary } from '../stories';
 import { getDb } from './db';
 
 export type StoryStatus = 'draft' | 'published';
@@ -27,14 +27,6 @@ export interface StoryInput {
   coverAlt: string;
   featured: boolean;
   featuredOrder?: number | null;
-  postcard: {
-    location: string;
-    stampLabel: string;
-    stampPalette: StampPalette;
-    greeting: string;
-    note: string;
-    signature: string;
-  };
 }
 
 interface StoryRow {
@@ -52,12 +44,6 @@ interface StoryRow {
   cover_alt: string;
   featured: number;
   featured_order: number | null;
-  postcard_location: string;
-  postcard_stamp_label: string;
-  postcard_stamp_palette: StampPalette;
-  postcard_greeting: string;
-  postcard_note: string;
-  postcard_signature: string;
   created_at: string;
   updated_at: string;
 }
@@ -123,7 +109,7 @@ export function slugify(input: string): string {
 export function computeReadTime(markdown: string): string {
   const words = markdown
     .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/\[postcard\]/gi, ' ')
+    .replace(/^\s*\[(?:postcard|button\s+[^\]]+)\]\s*$/gim, ' ')
     .replace(/[#>*_`[\]()!-]/g, ' ')
     .trim()
     .split(/\s+/)
@@ -153,14 +139,6 @@ function rowToRecord(row: StoryRow): StoryRecord {
     coverAlt: row.cover_alt,
     featured: Boolean(row.featured),
     featuredOrder: row.featured_order ?? undefined,
-    postcard: {
-      location: row.postcard_location,
-      stampLabel: row.postcard_stamp_label,
-      stampPalette: row.postcard_stamp_palette,
-      greeting: row.postcard_greeting,
-      note: row.postcard_note,
-      signature: row.postcard_signature,
-    },
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -182,7 +160,6 @@ export function toPublicSummary(record: StoryRecord): StorySummary {
     coverAlt: record.coverAlt,
     featured: record.featured,
     featuredOrder: record.featuredOrder,
-    postcard: record.postcard,
   };
 }
 
@@ -219,12 +196,6 @@ interface StorySummaryRow {
   cover_alt: string;
   featured: number;
   featured_order: number | null;
-  postcard_location: string;
-  postcard_stamp_label: string;
-  postcard_stamp_palette: StampPalette;
-  postcard_greeting: string;
-  postcard_note: string;
-  postcard_signature: string;
 }
 
 export function escapeLike(value: string): string {
@@ -249,22 +220,12 @@ function summaryRowToPublic(row: StorySummaryRow): StorySummary {
     coverAlt: row.cover_alt,
     featured: Boolean(row.featured),
     featuredOrder: row.featured_order ?? undefined,
-    postcard: {
-      location: row.postcard_location,
-      stampLabel: row.postcard_stamp_label,
-      stampPalette: row.postcard_stamp_palette,
-      greeting: row.postcard_greeting,
-      note: row.postcard_note,
-      signature: row.postcard_signature,
-    },
   };
 }
 
 const SUMMARY_COLUMNS = `
   slug, title, title_italic, topic, published_at, read_time,
-  excerpt, cover_image, cover_alt, featured, featured_order,
-  postcard_location, postcard_stamp_label, postcard_stamp_palette,
-  postcard_greeting, postcard_note, postcard_signature
+  excerpt, cover_image, cover_alt, featured, featured_order
 `;
 
 export function listStories(options?: {
@@ -289,9 +250,9 @@ export function listStories(options?: {
   if (options?.query && options.query.trim()) {
     const q = `%${escapeLike(options.query.trim().slice(0, 120).toLowerCase())}%`;
     clauses.push(
-      `(LOWER(title) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(title_italic, '')) LIKE ? ESCAPE '\\' OR LOWER(excerpt) LIKE ? ESCAPE '\\' OR LOWER(postcard_location) LIKE ? ESCAPE '\\' OR LOWER(topic) LIKE ? ESCAPE '\\')`
+      `(LOWER(title) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(title_italic, '')) LIKE ? ESCAPE '\\' OR LOWER(excerpt) LIKE ? ESCAPE '\\' OR LOWER(topic) LIKE ? ESCAPE '\\')`
     );
-    params.push(q, q, q, q, q);
+    params.push(q, q, q, q);
   }
 
   const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
@@ -354,9 +315,8 @@ export function createStory(input: StoryInput): StoryRecord {
       INSERT INTO stories (
         id, slug, title, title_italic, topic, status, published_at, read_time,
         excerpt, body_markdown, cover_image, cover_alt, featured, featured_order,
-        postcard_location, postcard_stamp_label, postcard_stamp_palette,
-        postcard_greeting, postcard_note, postcard_signature, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id,
       slug,
@@ -372,12 +332,6 @@ export function createStory(input: StoryInput): StoryRecord {
       input.coverAlt.trim(),
       input.featured ? 1 : 0,
       input.featured && input.featuredOrder ? input.featuredOrder : null,
-      input.postcard.location.trim(),
-      input.postcard.stampLabel.trim().toUpperCase().slice(0, 14),
-      input.postcard.stampPalette,
-      input.postcard.greeting.trim(),
-      input.postcard.note.trim(),
-      input.postcard.signature.trim(),
       now,
       now
     );
@@ -424,12 +378,6 @@ export function updateStory(id: string, input: StoryInput): StoryRecord | null {
         cover_alt = ?,
         featured = ?,
         featured_order = ?,
-        postcard_location = ?,
-        postcard_stamp_label = ?,
-        postcard_stamp_palette = ?,
-        postcard_greeting = ?,
-        postcard_note = ?,
-        postcard_signature = ?,
         updated_at = ?
       WHERE id = ?
     `).run(
@@ -446,12 +394,6 @@ export function updateStory(id: string, input: StoryInput): StoryRecord | null {
       input.coverAlt.trim(),
       input.featured ? 1 : 0,
       input.featured && input.featuredOrder ? input.featuredOrder : null,
-      input.postcard.location.trim(),
-      input.postcard.stampLabel.trim().toUpperCase().slice(0, 14),
-      input.postcard.stampPalette,
-      input.postcard.greeting.trim(),
-      input.postcard.note.trim(),
-      input.postcard.signature.trim(),
       now,
       id
     );

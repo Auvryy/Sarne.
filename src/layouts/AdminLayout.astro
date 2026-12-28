@@ -1,7 +1,6 @@
 ---
 import '../styles/global.css';
 import BrandMark from '../components/BrandMark.astro';
-import PostcardHost from '../components/PostcardHost.svelte';
 
 interface Props {
   title: string;
@@ -141,8 +140,6 @@ const navItems = [
         <slot />
       </main>
     </div>
-
-    <PostcardHost client:load />
 
     <script>
       import { adminFetch, safeJson } from '../lib/adminClient';

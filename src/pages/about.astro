@@ -1,12 +1,10 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import PostcardTriggerButton from '../components/PostcardTriggerButton.svelte';
 import { getSiteSettings } from '../lib/server/settingsRepo';
 import { listPublishedSummaries } from '../lib/server/storiesRepo';
 
 const settings = getSiteSettings();
 const stories = listPublishedSummaries();
-const sampleStory = stories[0];
 
 const isUrl = /^https?:\/\//i.test(settings.authorEmail);
 const isEmail = !isUrl && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.authorEmail);
@@ -51,21 +49,6 @@ const displayUrlLabel = isUrl ? settings.authorEmail.replace(/^https?:\/\//i, ''
             timeline stays honest.
           </p>
         </div>
-
-        <!-- Postcard feature callout -->
-        {sampleStory && (
-          <div class="mt-10 rounded-2xl bg-[#FCF8F0] border border-[#E7E5E4] p-6 sm:p-7">
-            <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#68686E]">
-              Digital Postcards
-            </p>
-            <p class="mt-2 font-serif italic text-[23px] leading-snug text-[#1E2E42]">
-              Every post comes with a small stamp and note you can flip and save as a PNG.
-            </p>
-            <div class="mt-5">
-              <PostcardTriggerButton client:load story={sampleStory} label="Open latest postcard" />
-            </div>
-          </div>
-        )}
 
         <!-- Minimal colophon -->
         <div class="mt-12 pt-8 border-t border-[#E7E5E4] grid grid-cols-1 sm:grid-cols-2 gap-6 text-[14px]">

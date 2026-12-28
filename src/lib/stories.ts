@@ -1,26 +1,6 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import type { Topic } from '../config/site';
 
-export type StampPalette =
-  | 'alpine'
-  | 'terracotta'
-  | 'coastal'
-  | 'ceramic'
-  | 'gallery'
-  | 'camera'
-  | 'morning'
-  | 'listening'
-  | 'botanical';
-
-export interface PostcardData {
-  location: string;
-  stampLabel: string;
-  stampPalette: StampPalette;
-  greeting: string;
-  note: string;
-  signature: string;
-}
-
 export interface StorySummary {
   slug: string;
   title: string;
@@ -36,7 +16,6 @@ export interface StorySummary {
   coverAlt: string;
   featured: boolean;
   featuredOrder?: number;
-  postcard: PostcardData;
 }
 
 export function normalizeSlug(id: string): string {
@@ -80,7 +59,6 @@ export function toStorySummary(entry: CollectionEntry<'stories'>): StorySummary 
     coverAlt,
     featured,
     featuredOrder,
-    postcard,
   } = entry.data;
 
   return {
@@ -98,7 +76,6 @@ export function toStorySummary(entry: CollectionEntry<'stories'>): StorySummary 
     coverAlt,
     featured,
     featuredOrder,
-    postcard,
   };
 }
 

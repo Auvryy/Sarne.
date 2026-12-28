@@ -1,6 +1,5 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import StampBadge from '../../components/StampBadge.svelte';
 import ArticleRail from '../../components/ArticleRail.svelte';
 import BookmarkButton from '../../components/BookmarkButton.svelte';
 import { topicToSlug } from '../../config/site';
@@ -23,16 +22,8 @@ if (!record) {
 
 const story = record ? toPublicSummary(record) : null;
 const settings = getSiteSettings();
-const safeHtml = record ? renderSafeMarkdown(record.bodyMarkdown, record.postcard.location) : '';
+const safeHtml = record ? renderSafeMarkdown(record.bodyMarkdown) : '';
 const isDraft = record?.status === 'draft';
-const safeStoryJson = story
-  ? JSON.stringify(story)
-      .replaceAll('<', '\\u003c')
-      .replaceAll('>', '\\u003e')
-      .replaceAll('&', '\\u0026')
-      .replaceAll('\u2028', '\\u2028')
-      .replaceAll('\u2029', '\\u2029')
-  : '';
 
 if (isDraft) {
   Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -151,7 +142,7 @@ const related = story
       </div>
     </header>
 
-    <!-- Wide Hero Image with Interactive Postage Stamp -->
+    <!-- Wide Hero Image -->
     <div class="max-w-[960px] mx-auto px-5 sm:px-8 mt-10 sm:mt-12">
       <div class="relative rounded-[14px] overflow-hidden bg-[#F5F5F4] aspect-[16/10]">
         <img
@@ -159,7 +150,6 @@ const related = story
           alt={story.coverAlt}
           class="w-full h-full object-cover"
         />
-        <StampBadge client:load story={story} size="article" />
       </div>
     </div>
 
@@ -245,23 +235,6 @@ const related = story
       </div>
     </section>
   )}
-
-  <script id="sarne-story-payload" type="application/json" set:html={safeStoryJson}></script>
-  <script>
-    const payloadEl = document.getElementById('sarne-story-payload');
-    if (payloadEl?.textContent) {
-      try {
-        const storyPayload = JSON.parse(payloadEl.textContent);
-        document.querySelectorAll('[data-open-postcard]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            window.dispatchEvent(new CustomEvent('sarne:open-postcard', { detail: storyPayload }));
-          });
-        });
-      } catch {
-        // Ignore malformed payload
-      }
-    }
-  </script>
 </BaseLayout>
 )}
 

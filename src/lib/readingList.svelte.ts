@@ -1,10 +1,7 @@
-import type { StorySummary } from './stories';
-
 export const READING_LIST_KEY = 'sarne:reading-list';
 export const READING_LIST_EVENT = 'sarne:reading-list-changed';
 export const OPEN_READING_LIST_EVENT = 'sarne:open-reading-list';
 export const OPEN_SEARCH_EVENT = 'sarne:open-search';
-export const OPEN_POSTCARD_EVENT = 'sarne:open-postcard';
 
 export function readSavedSlugs(): string[] {
   if (typeof window === 'undefined') return [];
@@ -59,9 +56,4 @@ export function openReadingList(): void {
 export function openSearch(): void {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent(OPEN_SEARCH_EVENT));
-}
-
-export function openPostcard(story: StorySummary): void {
-  if (typeof window === 'undefined') return;
-  window.dispatchEvent(new CustomEvent<StorySummary>(OPEN_POSTCARD_EVENT, { detail: story }));
 }

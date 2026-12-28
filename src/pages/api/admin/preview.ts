@@ -17,8 +17,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   const body = rawBody.data;
   const markdown = typeof body.markdown === 'string' ? body.markdown.slice(0, 120_000) : '';
-  const location = typeof body.location === 'string' ? body.location.slice(0, 80) : undefined;
-  const html = renderSafeMarkdown(markdown, location);
+  const html = renderSafeMarkdown(markdown);
 
   return new Response(
     JSON.stringify({
