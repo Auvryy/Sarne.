@@ -147,7 +147,7 @@ const SEEDED_STORY_SLUGS = [
 const PREVIOUS_SEED_BODY_HASHES: Record<string, readonly string[]> = {
   'auvry-portfolio': ['2a29134d9f553309'],
   'bagooph-marketplace': ['7025f85bf05330c6', '035f99225a5c6182'],
-  'formue-design-workbench': ['50b942d3f2da8f56', '0785d40237ab73d5', 'fc8106fdede7b38b', '0635a1e418f86abb'],
+  'formue-design-workbench': ['50b942d3f2da8f56', '0785d40237ab73d5', 'fc8106fdede7b38b', '0635a1e418f86abb', 'c7a87e1948497906'],
   'snarx-mcp-sandbox': ['620cb139b53e0e33', 'e452311883c718e9'],
   'starting-sarne': ['6e5cab12b13f071c'],
   'surios-road-hazards': ['6375007909cdf611'],
