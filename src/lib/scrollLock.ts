@@ -1,11 +1,14 @@
 let lockCount = 0;
-let savedOverflow = '';
+let savedBodyOverflow = '';
+let savedHtmlOverflow = '';
 
 export function acquireScrollLock(): () => void {
   if (typeof document === 'undefined') return () => {};
   if (lockCount === 0) {
-    savedOverflow = document.body.style.overflow;
+    savedBodyOverflow = document.body.style.overflow;
+    savedHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
   }
   lockCount += 1;
 
@@ -15,7 +18,8 @@ export function acquireScrollLock(): () => void {
     released = true;
     lockCount = Math.max(0, lockCount - 1);
     if (lockCount === 0) {
-      document.body.style.overflow = savedOverflow;
+      document.body.style.overflow = savedBodyOverflow;
+      document.documentElement.style.overflow = savedHtmlOverflow;
     }
   };
 }

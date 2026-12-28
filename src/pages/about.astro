@@ -12,28 +12,38 @@ const displayUrlLabel = isUrl ? settings.authorEmail.replace(/^https?:\/\//i, ''
 ---
 
 <BaseLayout title="About" description={`About ${settings.authorName} and the projects shared on ${settings.siteName}.`}>
-  <section class="max-w-[1040px] mx-auto px-5 sm:px-8 pt-10 sm:pt-16">
-    <div class="grid grid-cols-1 md:grid-cols-[0.85fr_1.15fr] gap-10 md:gap-16 items-start">
-      <!-- Left portrait -->
-      <div>
-        <div class="rounded-2xl overflow-hidden bg-[#F5F5F4] aspect-square max-w-[360px] border border-[#E7E5E4]">
+  <section class="max-w-[1040px] mx-auto px-4 sm:px-8 pt-8 sm:pt-16">
+    <div class="grid grid-cols-1 md:grid-cols-[0.85fr_1.15fr] gap-8 md:gap-16 items-start">
+      <!-- Left portrait (compact horizontal header on mobile, full portrait on md+) -->
+      <div class="flex items-center gap-4 md:block">
+        <div class="rounded-full overflow-hidden bg-[#F5F5F4] aspect-square w-20 h-20 sm:w-24 sm:h-24 md:w-full md:h-auto md:max-w-[260px] shrink-0 border border-[#E7E5E4]">
           <img
             src={settings.authorAvatar}
             alt={settings.authorName}
             class="w-full h-full object-cover"
           />
         </div>
-        <div class="mt-6 space-y-1.5 text-[14px]">
+        <div class="md:mt-6 space-y-1 text-[14px] min-w-0">
           <p class="font-semibold text-[#18181B]">{settings.authorName}</p>
-          <p class="text-[#68686E]">{settings.authorRole}</p>
+          <p class="text-[#52525B]">{settings.authorRole}</p>
           <p class="text-[#68686E]">{settings.authorLocation}</p>
+          {isUrl && (
+            <a
+              href={settings.authorEmail}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center min-h-8 pt-1 text-[13px] font-medium text-[#18181B] underline underline-offset-2 hover:opacity-65 transition-opacity"
+            >
+              {displayUrlLabel} ↗
+            </a>
+          )}
         </div>
       </div>
 
       <!-- Right story -->
       <div>
         <p class="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#68686E]">About</p>
-        <h1 class="mt-3 font-serif text-[42px] sm:text-[54px] font-normal leading-[1.06] tracking-[-0.03em] text-[#18181B]">
+        <h1 class="mt-3 font-serif text-[34px] min-[360px]:text-[40px] sm:text-[54px] font-normal leading-[1.06] tracking-[-0.03em] text-[#18181B]">
           Simple notes about <span class="italic">things I build.</span>
         </h1>
 
@@ -45,7 +55,7 @@ const displayUrlLabel = isUrl ? settings.authorEmail.replace(/^https?:\/\//i, ''
           </p>
           <p>
             You will mostly find web apps, terminal tools, mobile systems, and small design experiments.
-            Whenever I publish a new post, I backdate it to the day I actually started the repo so the
+            Whenever I publish a new post, I backdate it to when I actually started the repo so the
             timeline stays honest.
           </p>
         </div>
@@ -72,7 +82,7 @@ const displayUrlLabel = isUrl ? settings.authorEmail.replace(/^https?:\/\//i, ''
               ) : (
                 settings.authorEmail
               )}
-              {' '}· {stories.length} published {stories.length === 1 ? 'post' : 'posts'}.
+              {' '}<span class="whitespace-nowrap">{`· ${stories.length} published ${stories.length === 1 ? 'post' : 'posts'}.`}</span>
             </p>
           </div>
         </div>

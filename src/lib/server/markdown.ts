@@ -125,9 +125,11 @@ function buildLinkCalloutHtml(spec: LinkCalloutSpec): string {
   const safeLabel = escapeHtml(spec.label);
   const extAttrs = isExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
   const arrow = isExternal ? ' ↗' : ' →';
-  const buttonHtml = `<a href="${safeUrl}"${extAttrs} class="shrink-0 inline-flex items-center gap-2 rounded-full bg-[#18181B] text-[#FDFDFC] px-5 h-10 font-sans text-[13px] font-medium hover:opacity-88 transition-opacity w-fit">${safeLabel}${arrow}</a>`;
+  const hasCard = Boolean(spec.eyebrow || spec.text);
+  const widthClass = hasCard ? 'w-full sm:w-fit justify-center' : 'w-fit';
+  const buttonHtml = `<a href="${safeUrl}"${extAttrs} class="shrink-0 inline-flex items-center gap-2 rounded-full bg-[#18181B] text-[#FDFDFC] px-5 min-h-11 py-2 font-sans text-[14px] sm:text-[13px] font-medium hover:opacity-88 transition-opacity ${widthClass}">${safeLabel}${arrow}</a>`;
 
-  if (!spec.eyebrow && !spec.text) {
+  if (!hasCard) {
     return `<div class="my-7 not-prose" data-link-callout>\n  ${buttonHtml}\n</div>`;
   }
 
@@ -135,10 +137,10 @@ function buildLinkCalloutHtml(spec: LinkCalloutSpec): string {
     ? `<p class="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[#68686E]">${escapeHtml(spec.eyebrow)}</p>`
     : '';
   const textHtml = spec.text
-    ? `<p class="font-serif italic text-[20px] leading-snug text-[#1E2E42]${spec.eyebrow ? ' mt-1' : ''}">${escapeHtml(spec.text)}</p>`
+    ? `<p class="font-serif italic text-[19px] sm:text-[20px] leading-snug text-[#1E2E42] break-words${spec.eyebrow ? ' mt-1' : ''}">${escapeHtml(spec.text)}</p>`
     : '';
 
-  return `<div class="my-10 rounded-2xl bg-[#FCF8F0] border border-[#E7E5E4] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 not-prose" data-link-callout>
+  return `<div class="my-9 sm:my-10 rounded-2xl bg-[#FCF8F0] border border-[#E7E5E4] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 not-prose" data-link-callout>
   <div class="min-w-0">
     ${eyebrowHtml}
     ${textHtml}

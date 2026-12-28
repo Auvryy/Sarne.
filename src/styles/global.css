@@ -20,6 +20,9 @@
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    overflow-x: clip;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -32,6 +35,24 @@
     margin: 0;
     background-color: var(--color-paper);
     color: var(--color-ink);
+    overflow-x: clip;
+  }
+
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary {
+    touch-action: manipulation;
+  }
+
+  @media (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 
   ::selection {
@@ -45,13 +66,20 @@
   }
 }
 
-/* Long-form editorial prose for MDX essays */
+/* Long-form editorial prose for essays */
 .editorial-prose {
   font-family: var(--font-serif);
-  font-size: clamp(1.125rem, 1.08rem + 0.25vw, 1.25rem);
-  line-height: 1.78;
+  font-size: clamp(1.0625rem, 1.02rem + 0.3vw, 1.25rem);
+  line-height: 1.74;
   color: var(--color-ink);
   font-optical-sizing: auto;
+  overflow-wrap: break-word;
+}
+
+@media (min-width: 640px) {
+  .editorial-prose {
+    line-height: 1.78;
+  }
 }
 
 .editorial-prose > * + * {
@@ -84,18 +112,25 @@
 }
 
 .editorial-prose blockquote {
-  margin: 2em 0;
-  padding: 0.35rem 0 0.35rem 1.5rem;
+  margin: 1.8em 0;
+  padding: 0.25rem 0 0.25rem 1.125rem;
   border-left: 2px solid var(--color-hairline);
   font-style: italic;
-  font-size: 1.28em;
+  font-size: clamp(1.125rem, 1.05rem + 0.5vw, 1.35rem);
   line-height: 1.55;
   color: var(--color-ink);
 }
 
+@media (min-width: 640px) {
+  .editorial-prose blockquote {
+    margin: 2em 0;
+    padding: 0.35rem 0 0.35rem 1.5rem;
+  }
+}
+
 .editorial-prose a {
   text-decoration: underline;
-  text-decoration-color: #a8a29e;
+  text-decoration-color: #71717a;
   text-underline-offset: 3px;
   transition: text-decoration-color 160ms ease;
 }
@@ -158,24 +193,32 @@
 
 .editorial-prose :not(pre) > code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.86em;
+  font-size: 0.85em;
   background-color: #f5f5f4;
   border: 1px solid var(--color-hairline);
-  border-radius: 6px;
-  padding: 0.12em 0.4em;
+  border-radius: 5px;
+  padding: 0.08em 0.32em;
   overflow-wrap: anywhere;
 }
 
 .editorial-prose pre {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
   line-height: 1.65;
   background-color: #18181b;
   color: #fdfdfc;
   border-radius: 12px;
-  padding: 1.1rem 1.25rem;
+  padding: 0.9rem 1rem;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   max-width: 100%;
+}
+
+@media (min-width: 640px) {
+  .editorial-prose pre {
+    font-size: 0.85rem;
+    padding: 1.1rem 1.25rem;
+  }
 }
 
 .editorial-prose pre code {
@@ -189,7 +232,9 @@
 .editorial-prose table {
   display: block;
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border-collapse: collapse;
   font-family: var(--font-sans);
   font-size: 0.9rem;

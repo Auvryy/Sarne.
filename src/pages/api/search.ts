@@ -29,7 +29,11 @@ function stripMarkdown(md: string): string {
     .replace(/^\s*\[(?:postcard|button\s+[^\]]+)\]\s*$/gim, ' ')
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/[#>*_`~]/g, ' ')
+    .replace(/[`*_~]+/g, '')
+    .replace(/[#>-]+/g, ' ')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+    .replace(/\s+([,.;:!?])/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -38,8 +42,16 @@ function makeSnippet(text: string, queryLower: string): string | undefined {
   const plain = stripMarkdown(text);
   const idx = plain.toLowerCase().indexOf(queryLower);
   if (idx < 0) return undefined;
-  const start = Math.max(0, idx - 36);
-  const end = Math.min(plain.length, idx + queryLower.length + 72);
+  let start = Math.max(0, idx - 40);
+  if (start > 0) {
+    const spaceAfter = plain.indexOf(' ', start);
+    if (spaceAfter > 0 && spaceAfter < idx) start = spaceAfter + 1;
+  }
+  let end = Math.min(plain.length, idx + queryLower.length + 76);
+  if (end < plain.length) {
+    const spaceBefore = plain.lastIndexOf(' ', end);
+    if (spaceBefore > idx + queryLower.length) end = spaceBefore;
+  }
   let snippet = plain.slice(start, end).trim();
   if (start > 0) snippet = `…${snippet}`;
   if (end < plain.length) snippet = `${snippet}…`;

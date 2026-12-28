@@ -14,6 +14,7 @@ interface Props {
   description?: string;
   ogImage?: string;
   ogType?: 'website' | 'article';
+  showBackToTop?: boolean;
 }
 
 const settings = getSiteSettings();
@@ -26,6 +27,7 @@ const {
   description = settings.description,
   ogImage = allStories[0]?.coverImage || '/images/projects/formue-workbench.png',
   ogType = 'website',
+  showBackToTop = true,
 } = Astro.props;
 
 const siteOrigin = resolvePublicOrigin(Astro.request, Astro.url.origin);
@@ -42,7 +44,8 @@ const isAdminSession = Boolean(Astro.locals.session);
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#FDFDFC" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
@@ -65,14 +68,19 @@ const isAdminSession = Boolean(Astro.locals.session);
       rel="stylesheet"
     />
   </head>
-  <body class="min-h-[100dvh] grid grid-rows-[auto_1fr_auto] bg-[#FDFDFC] text-[#18181B] antialiased overflow-x-hidden">
+  <body class="min-h-[100dvh] grid grid-rows-[auto_1fr_auto] bg-[#FDFDFC] text-[#18181B] antialiased overflow-x-clip">
     <Header currentPath={currentPath} topicCounts={topicCounts} siteName={settings.siteName} />
 
     <main class="min-w-0">
       <slot />
     </main>
 
-    <Footer siteName={settings.siteName} copyright={settings.copyright} showStudioLink={isAdminSession} />
+    <Footer
+      siteName={settings.siteName}
+      copyright={settings.copyright}
+      showStudioLink={isAdminSession}
+      showBackToTop={showBackToTop}
+    />
 
     <ReadingListDrawer client:load stories={allStories} />
     <SearchModal client:load stories={allStories} />
