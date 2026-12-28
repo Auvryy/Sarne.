@@ -13,6 +13,7 @@
     uploadImageFile,
     uploadMediaFile,
   } from '../../lib/adminClient';
+  import { acquireScrollLock } from '../../lib/scrollLock';
 
   interface Props {
     initialStory?: StoryRecord | null;
@@ -132,6 +133,20 @@
   );
   const readTime = $derived(`${Math.max(1, Math.round(wordCount / 200))} min read`);
   const btnPreviewIsExternal = $derived(/^https?:\/\//i.test(btnUrl.trim()));
+  const saveButtonLabel = $derived(
+    saving
+      ? 'Saving...'
+      : status === 'draft'
+        ? 'Save draft'
+        : storyId && savedStatus === 'published'
+          ? 'Save changes'
+          : 'Publish'
+  );
+
+  function friendlyAssetName(url: string): string {
+    const file = url.split('/').pop() || url;
+    return file.replace(/\.[^.]+$/, '').replaceAll('-', ' ');
+  }
 
   function autoSlug(value: string) {
     if (slugManuallyEdited) return;
@@ -500,16 +515,21 @@
       window.removeEventListener('beforeunload', onBeforeUnload);
     };
   });
+
+  $effect(() => {
+    if (!libraryOpen) return;
+    return acquireScrollLock();
+  });
 </script>
 
-<div class="min-h-[100dvh] flex flex-col">
+<div class="min-h-[100dvh] flex flex-col pb-[max(1.5rem,env(safe-area-inset-bottom))]">
   <!-- Editor Toolbar (sticky only on desktop so it never hides behind mobile AdminLayout bar) -->
   <div class="lg:sticky lg:top-0 z-20 bg-[#FDFDFC]/95 backdrop-blur-md border-b border-[#E7E5E4]">
-    <div class="max-w-[1160px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
+    <div class="max-w-[1160px] mx-auto px-4 sm:px-8 py-2.5 sm:py-0 sm:h-16 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3">
+      <div class="flex items-center justify-between sm:justify-start gap-3 w-full sm:w-auto min-w-0">
         <a
           href="/admin"
-          class="text-[13px] font-medium text-[#68686E] hover:text-[#18181B] transition-colors shrink-0"
+          class="min-h-10 sm:min-h-0 inline-flex items-center text-[13px] font-medium text-[#68686E] hover:text-[#18181B] transition-colors shrink-0"
         >
           ← Stories
         </a>
@@ -517,9 +537,19 @@
         <span class="hidden sm:inline text-[12px] text-[#68686E] tabular-nums truncate">
           {wordCount} words · {readTime}
         </span>
+        {#if storyId && savedSlug}
+          <a
+            href={`/stories/${savedSlug}${savedStatus === 'draft' ? '?preview=1' : ''}`}
+            target="_blank"
+            rel="noopener"
+            class="sm:hidden inline-flex items-center h-9 px-3 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[12px] font-medium text-[#18181B] hover:border-[#18181B] shrink-0"
+          >
+            {savedStatus === 'draft' ? 'Open draft ↗' : 'Live ↗'}
+          </a>
+        {/if}
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto shrink-0">
         <div class="hidden sm:flex items-center rounded-full border border-[#E7E5E4] bg-[#FFFFFF] p-0.5">
           <button
             type="button"
@@ -544,7 +574,7 @@
         <select
           bind:value={status}
           aria-label="Story status"
-          class="h-9 px-3 py-0 leading-none rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[12px] font-medium text-[#18181B] focus:outline-none focus:border-[#18181B]"
+          class="h-10 sm:h-9 pl-3 pr-7 py-0 leading-none rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[16px] sm:text-[12px] font-medium text-[#18181B] focus:outline-none focus:border-[#18181B]"
         >
           <option value="draft">Draft</option>
           <option value="published">Published</option>
@@ -555,7 +585,7 @@
             href={`/stories/${savedSlug}${savedStatus === 'draft' ? '?preview=1' : ''}`}
             target="_blank"
             rel="noopener"
-            class="hidden md:inline-flex items-center h-9 px-3.5 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[12px] font-medium text-[#18181B] hover:border-[#18181B]"
+            class="hidden sm:inline-flex items-center h-9 px-3.5 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[12px] font-medium text-[#18181B] hover:border-[#18181B]"
           >
             {savedStatus === 'draft' ? 'Open draft ↗' : 'Live ↗'}
           </a>
@@ -565,39 +595,47 @@
           type="button"
           disabled={saving}
           onclick={() => saveStory()}
-          class="h-9 px-4 rounded-full bg-[#18181B] text-[#FDFDFC] text-[13px] font-medium hover:opacity-88 transition-opacity cursor-pointer disabled:opacity-60"
+          class="h-10 sm:h-9 px-4 rounded-full bg-[#18181B] text-[#FDFDFC] text-[13px] font-medium hover:opacity-88 transition-opacity cursor-pointer disabled:opacity-60 whitespace-nowrap"
         >
-          {saving ? 'Saving...' : status === 'published' ? 'Save & Publish' : 'Save draft'}
+          {saveButtonLabel}
         </button>
       </div>
     </div>
 
-    <!-- Mobile write/preview tabs -->
+    <!-- Mobile write/preview capsule & quick details jump -->
     <div class="sm:hidden px-4 pb-2.5 flex items-center gap-2">
-      <button
-        type="button"
-        onclick={() => (mode = 'write')}
-        class={`h-8 px-3.5 rounded-full text-[12px] font-medium cursor-pointer ${
-          mode === 'write' ? 'bg-[#18181B] text-[#FDFDFC]' : 'border border-[#E7E5E4] bg-[#FFFFFF] text-[#68686E]'
-        }`}
+      <div class="inline-flex items-center rounded-full border border-[#E7E5E4] bg-[#FFFFFF] p-0.5 shrink-0">
+        <button
+          type="button"
+          onclick={() => (mode = 'write')}
+          class={`h-8 px-3.5 rounded-full text-[12px] font-medium cursor-pointer transition-colors ${
+            mode === 'write' ? 'bg-[#18181B] text-[#FDFDFC]' : 'text-[#68686E]'
+          }`}
+        >
+          Write
+        </button>
+        <button
+          type="button"
+          onclick={switchToPreview}
+          class={`h-8 px-3.5 rounded-full text-[12px] font-medium cursor-pointer transition-colors ${
+            mode === 'preview' ? 'bg-[#18181B] text-[#FDFDFC]' : 'text-[#68686E]'
+          }`}
+        >
+          Preview
+        </button>
+      </div>
+      <span class="text-[11px] text-[#68686E] tabular-nums truncate">{wordCount}w · {readTime}</span>
+      <a
+        href="#story-details"
+        class="ml-auto shrink-0 text-[12px] font-medium text-[#18181B] underline underline-offset-2"
       >
-        Write
-      </button>
-      <button
-        type="button"
-        onclick={switchToPreview}
-        class={`h-8 px-3.5 rounded-full text-[12px] font-medium cursor-pointer ${
-          mode === 'preview' ? 'bg-[#18181B] text-[#FDFDFC]' : 'border border-[#E7E5E4] bg-[#FFFFFF] text-[#68686E]'
-        }`}
-      >
-        Preview
-      </button>
-      <span class="text-[12px] text-[#68686E] tabular-nums ml-auto">{readTime}</span>
+        Details ↓
+      </a>
     </div>
   </div>
 
   <!-- Status notifications -->
-  <div class="max-w-[1160px] w-full mx-auto px-5 sm:px-8 pt-4">
+  <div class="max-w-[1160px] w-full mx-auto px-4 sm:px-8 pt-4">
     {#if error}
       <div role="alert" class="rounded-xl border border-[#C5543E]/35 bg-[#C5543E]/6 px-4 py-2.5 text-[13px] text-[#8F3524]">
         {error}
@@ -611,7 +649,7 @@
   </div>
 
   <!-- Main Editor Grid -->
-  <div class="max-w-[1160px] w-full mx-auto px-5 sm:px-8 py-6 grid grid-cols-1 xl:grid-cols-[1fr_340px] gap-10 items-start">
+  <div class="max-w-[1160px] w-full mx-auto px-4 sm:px-8 py-5 sm:py-6 grid grid-cols-1 xl:grid-cols-[1fr_340px] gap-8 xl:gap-10 items-start">
     <!-- Left Column: Write or Preview -->
     <div class="min-w-0">
       {#if mode === 'write'}
@@ -622,13 +660,13 @@
             bind:value={title}
             oninput={(e) => autoSlug((e.currentTarget as HTMLInputElement).value)}
             placeholder="Story headline..."
-            class="w-full bg-transparent font-serif text-[36px] sm:text-[48px] font-normal leading-[1.08] tracking-[-0.03em] text-[#18181B] placeholder:text-[#A1A1AA] focus:outline-none"
+            class="w-full bg-transparent font-serif text-[32px] sm:text-[48px] font-normal leading-[1.08] tracking-[-0.03em] text-[#18181B] placeholder:text-[#A1A1AA] focus:outline-none"
           />
           <input
             type="text"
             bind:value={titleItalic}
             placeholder="Optional italic second line (used on Hero carousel)"
-            class="w-full bg-transparent font-serif italic text-[22px] sm:text-[26px] text-[#52525B] placeholder:text-[#A1A1AA] focus:outline-none"
+            class="w-full bg-transparent font-serif italic text-[20px] sm:text-[26px] text-[#52525B] placeholder:text-[#A1A1AA] focus:outline-none"
           />
         </div>
 
@@ -648,7 +686,8 @@
 
             <div class="space-y-2.5 min-w-0">
               <p class="text-[12px] font-semibold uppercase tracking-[0.1em] text-[#68686E]">
-                Cover Image · Paste (Ctrl+V) or Drop
+                <span class="sm:hidden">Cover Image</span>
+                <span class="hidden sm:inline">Cover Image · Paste (Ctrl+V) or Drop</span>
               </p>
               <div class="flex flex-wrap items-center gap-2">
                 <input
@@ -667,7 +706,7 @@
                   type="button"
                   disabled={uploadingCover}
                   onclick={() => coverFileInput?.click()}
-                  class="h-8 px-3.5 rounded-full bg-[#18181B] text-[#FDFDFC] text-[12px] font-medium cursor-pointer disabled:opacity-60"
+                  class="h-10 sm:h-8 px-4 sm:px-3.5 rounded-full bg-[#18181B] text-[#FDFDFC] text-[13px] sm:text-[12px] font-medium cursor-pointer disabled:opacity-60"
                 >
                   {uploadingCover ? 'Uploading...' : 'Upload image'}
                 </button>
@@ -677,17 +716,23 @@
                     libraryTarget = 'cover';
                     libraryOpen = true;
                   }}
-                  class="h-8 px-3.5 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[12px] font-medium text-[#18181B] hover:border-[#18181B] cursor-pointer"
+                  class="h-10 sm:h-8 px-4 sm:px-3.5 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[13px] sm:text-[12px] font-medium text-[#18181B] hover:border-[#18181B] cursor-pointer"
                 >
                   Choose from library
                 </button>
               </div>
-              <input
-                type="text"
-                bind:value={coverAlt}
-                placeholder="Alt text describing the cover image..."
-                class="w-full h-9 px-3 rounded-lg border border-[#E7E5E4] bg-[#FDFDFC] text-[13px] text-[#18181B] placeholder:text-[#68686E] focus:outline-none focus:border-[#18181B]"
-              />
+              <div>
+                <label for="cover-alt" class="block text-[11px] font-medium text-[#68686E] mb-1">
+                  Alt text
+                </label>
+                <textarea
+                  id="cover-alt"
+                  rows="2"
+                  bind:value={coverAlt}
+                  placeholder="Describe the cover image for accessibility..."
+                  class="w-full px-3 py-2 rounded-lg border border-[#E7E5E4] bg-[#FDFDFC] text-[16px] sm:text-[13px] leading-snug text-[#18181B] placeholder:text-[#68686E] focus:outline-none focus:border-[#18181B] resize-none"
+                ></textarea>
+              </div>
             </div>
           </div>
         </div>
@@ -702,7 +747,7 @@
             rows="2"
             bind:value={excerpt}
             placeholder="Two quiet sentences shown on the homepage feed and search results..."
-            class="w-full px-4 py-3 rounded-xl border border-[#E7E5E4] bg-[#FFFFFF] text-[15px] leading-relaxed text-[#18181B] placeholder:text-[#68686E] focus:outline-none focus:border-[#18181B] resize-y"
+            class="w-full px-4 py-3 rounded-xl border border-[#E7E5E4] bg-[#FFFFFF] text-[16px] sm:text-[15px] leading-relaxed text-[#18181B] placeholder:text-[#68686E] focus:outline-none focus:border-[#18181B] resize-none"
           ></textarea>
         </div>
 
@@ -712,39 +757,39 @@
             <button
               type="button"
               onclick={() => insertAtCaret('\n\n## Section Title\n\n')}
-              class="h-8 px-2.5 rounded-lg text-[12px] font-medium text-[#18181B] hover:bg-[#F5F5F4] cursor-pointer"
+              class="min-h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg text-[13px] sm:text-[12px] font-medium text-[#18181B] hover:bg-[#F5F5F4] cursor-pointer"
             >
               H2
             </button>
             <button
               type="button"
               onclick={() => wrapSelection('**', '**', 'bold')}
-              class="h-8 px-2.5 rounded-lg text-[12px] font-semibold text-[#18181B] hover:bg-[#F5F5F4] cursor-pointer"
+              class="min-h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg text-[13px] sm:text-[12px] font-semibold text-[#18181B] hover:bg-[#F5F5F4] cursor-pointer"
             >
               B
             </button>
             <button
               type="button"
               onclick={() => wrapSelection('*', '*', 'italic')}
-              class="h-8 px-2.5 rounded-lg text-[12px] italic font-serif text-[#18181B] hover:bg-[#F5F5F4] cursor-pointer"
+              class="min-h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg text-[13px] sm:text-[12px] italic font-serif text-[#18181B] hover:bg-[#F5F5F4] cursor-pointer"
             >
               I
             </button>
             <button
               type="button"
               onclick={() => insertAtCaret('\n\n> Pull quote...\n\n')}
-              class="h-8 px-2.5 rounded-lg text-[12px] text-[#18181B] hover:bg-[#F5F5F4] cursor-pointer"
+              class="min-h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg text-[13px] sm:text-[12px] text-[#18181B] hover:bg-[#F5F5F4] cursor-pointer"
             >
               Quote
             </button>
             <button
               type="button"
               onclick={() => wrapSelection('[', '](https://)', 'link text')}
-              class="h-8 px-2.5 rounded-lg text-[12px] text-[#18181B] hover:bg-[#F5F5F4] cursor-pointer"
+              class="min-h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg text-[13px] sm:text-[12px] text-[#18181B] hover:bg-[#F5F5F4] cursor-pointer"
             >
               Link
             </button>
-            <span class="w-px h-5 bg-[#E7E5E4] mx-1"></span>
+            <span class="hidden sm:inline-block w-px h-5 bg-[#E7E5E4] mx-1"></span>
             <input
               bind:this={bodyFileInput}
               type="file"
@@ -761,7 +806,7 @@
               type="button"
               disabled={uploadingBody}
               onclick={() => bodyFileInput?.click()}
-              class="h-8 px-2.5 rounded-lg text-[12px] font-medium text-[#18181B] hover:bg-[#F5F5F4] cursor-pointer disabled:opacity-50"
+              class="min-h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg text-[13px] sm:text-[12px] font-medium text-[#18181B] hover:bg-[#F5F5F4] cursor-pointer disabled:opacity-50"
             >
               {uploadingBody ? 'Uploading...' : '+ Media'}
             </button>
@@ -771,14 +816,14 @@
                 libraryTarget = 'body';
                 libraryOpen = true;
               }}
-              class="h-8 px-2.5 rounded-lg text-[12px] text-[#68686E] hover:text-[#18181B] hover:bg-[#F5F5F4] cursor-pointer"
+              class="min-h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg text-[13px] sm:text-[12px] font-medium text-[#3F3F46] hover:text-[#18181B] hover:bg-[#F5F5F4] cursor-pointer"
             >
               Library
             </button>
             <button
               type="button"
               onclick={focusButtonBuilder}
-              class="h-8 px-2.5 rounded-lg text-[12px] font-medium text-[#1E2E42] bg-[#FCF8F0] border border-[#E7E5E4] hover:border-[#18181B] cursor-pointer ml-auto"
+              class="min-h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg text-[13px] sm:text-[12px] font-medium text-[#1E2E42] bg-[#FCF8F0] border border-[#E7E5E4] hover:border-[#18181B] cursor-pointer ml-auto"
             >
               + Button
             </button>
@@ -792,15 +837,15 @@
             ondrop={onBodyDrop}
             rows="18"
             placeholder="Write your story in Markdown... Paste images or drop screenshots, GIFs, and MP4/WebM videos straight in."
-            class="w-full px-5 sm:px-6 py-5 font-serif text-[19px] leading-[1.72] text-[#18181B] placeholder:text-[#A1A1AA] focus:outline-none resize-y bg-[#FFFFFF]"
+            class="w-full px-4 sm:px-6 py-4 sm:py-5 font-serif text-[17px] sm:text-[19px] leading-[1.72] text-[#18181B] placeholder:text-[#A1A1AA] focus:outline-none resize-y bg-[#FFFFFF]"
           ></textarea>
         </div>
       {:else}
         <!-- Live Preview Mode -->
-        <div class="rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF] px-6 sm:px-10 py-10">
+        <div class="rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF] px-4 sm:px-10 py-6 sm:py-10">
           <div class="text-center max-w-[700px] mx-auto">
             <p class="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#18181B]">{topic}</p>
-            <h1 class="mt-3 font-serif text-[38px] sm:text-[50px] font-normal leading-[1.06] tracking-[-0.03em] text-[#18181B]">
+            <h1 class="mt-3 font-serif text-[32px] sm:text-[50px] font-normal leading-[1.06] tracking-[-0.03em] text-[#18181B]">
               {title || 'Untitled Story'}
               {#if titleItalic}
                 <span class="block italic">{titleItalic}</span>
@@ -827,7 +872,7 @@
     <!-- Right Column: Metadata + Link Button Builder -->
     <aside class="space-y-6">
       <!-- Publishing Details -->
-      <section class="rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF] p-5 space-y-4">
+      <section id="story-details" class="rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF] p-4 sm:p-5 space-y-4 scroll-mt-20">
         <h2 class="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#68686E]">
           Details
         </h2>
@@ -840,7 +885,7 @@
             bind:value={slug}
             oninput={() => (slugManuallyEdited = true)}
             placeholder="my-story-slug"
-            class="w-full h-9 px-3 rounded-lg border border-[#E7E5E4] bg-[#FDFDFC] text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
+            class="w-full h-11 sm:h-9 px-3 rounded-lg border border-[#E7E5E4] bg-[#FDFDFC] text-[16px] sm:text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
           />
         </div>
 
@@ -850,7 +895,7 @@
             id="meta-topic"
             bind:value={topic}
             onchange={handleTopicChange}
-            class="w-full h-9 px-2.5 rounded-lg border border-[#E7E5E4] bg-[#FDFDFC] text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
+            class="w-full h-11 sm:h-9 px-2.5 rounded-lg border border-[#E7E5E4] bg-[#FDFDFC] text-[16px] sm:text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
           >
             {#each TOPICS as t}
               <option value={t}>{t}</option>
@@ -864,25 +909,25 @@
             <button
               type="button"
               onclick={setPublishedToNow}
-              class="text-[11px] font-medium text-[#68686E] hover:text-[#18181B] transition-colors cursor-pointer"
+              class="min-h-9 px-2 -mr-2 text-[12px] sm:text-[11px] font-medium text-[#18181B] underline underline-offset-2 hover:opacity-65 transition-opacity cursor-pointer"
             >
               Set to now
             </button>
           </div>
-          <div class="grid grid-cols-[1.25fr_1fr] gap-2.5">
+          <div class="grid grid-cols-1 min-[360px]:grid-cols-[1.2fr_1fr] gap-2.5">
             <input
               id="meta-date"
               type="date"
               aria-label="Publish date"
               bind:value={publishDate}
-              class="w-full h-9 px-2.5 rounded-lg border border-[#E7E5E4] bg-[#FDFDFC] text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
+              class="w-full h-11 sm:h-9 px-2.5 rounded-lg border border-[#E7E5E4] bg-[#FDFDFC] text-[16px] sm:text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
             />
             <input
               id="meta-time"
               type="time"
               aria-label="Publish time"
               bind:value={publishTime}
-              class="w-full h-9 px-2.5 rounded-lg border border-[#E7E5E4] bg-[#FDFDFC] text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
+              class="w-full h-11 sm:h-9 px-2.5 rounded-lg border border-[#E7E5E4] bg-[#FDFDFC] text-[16px] sm:text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
             />
           </div>
           <p class="text-[11px] text-[#68686E]">
@@ -891,25 +936,28 @@
         </div>
 
         <div class="pt-2 border-t border-[#E7E5E4] flex items-center justify-between gap-3">
-          <label class="inline-flex items-center gap-2 text-[13px] text-[#18181B] cursor-pointer">
-            <input type="checkbox" bind:checked={featured} class="rounded accent-[#18181B]" />
+          <label class="inline-flex items-center gap-2.5 min-h-10 text-[13px] text-[#18181B] cursor-pointer">
+            <input type="checkbox" bind:checked={featured} class="w-4 h-4 rounded accent-[#18181B]" />
             <span>Featured carousel</span>
           </label>
           {#if featured}
-            <input
-              type="number"
-              min="1"
-              max="10"
-              bind:value={featuredOrder}
-              aria-label="Featured slide order"
-              class="w-16 h-8 px-2 rounded-lg border border-[#E7E5E4] bg-[#FDFDFC] text-[13px] text-center tabular-nums"
-            />
+            <label class="inline-flex items-center gap-2 text-[12px] text-[#68686E]">
+              <span>Order</span>
+              <input
+                type="number"
+                min="1"
+                max="10"
+                bind:value={featuredOrder}
+                aria-label="Featured slide order"
+                class="w-16 h-10 sm:h-8 px-2 rounded-lg border border-[#E7E5E4] bg-[#FDFDFC] text-[16px] sm:text-[13px] text-[#18181B] text-center tabular-nums"
+              />
+            </label>
           {/if}
         </div>
       </section>
 
       <!-- Link Button Builder -->
-      <section class="rounded-2xl border border-[#E7E5E4] bg-[#FCF8F0] p-5 space-y-4">
+      <section class="rounded-2xl border border-[#E7E5E4] bg-[#FCF8F0] p-4 sm:p-5 space-y-4">
         <div>
           <h2 class="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#68686E]">
             Link Button
@@ -928,7 +976,7 @@
             maxlength="80"
             bind:value={btnLabel}
             placeholder="View on GitHub"
-            class="w-full h-9 px-3 rounded-lg border border-[#E7E5E4] bg-[#FFFFFF] text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
+            class="w-full h-11 sm:h-9 px-3 rounded-lg border border-[#E7E5E4] bg-[#FFFFFF] text-[16px] sm:text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
           />
         </div>
 
@@ -940,7 +988,7 @@
             maxlength="400"
             bind:value={btnUrl}
             placeholder="https://github.com/Auvryy/..."
-            class="w-full h-9 px-3 rounded-lg border border-[#E7E5E4] bg-[#FFFFFF] text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
+            class="w-full h-11 sm:h-9 px-3 rounded-lg border border-[#E7E5E4] bg-[#FFFFFF] text-[16px] sm:text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
           />
         </div>
 
@@ -952,7 +1000,7 @@
             maxlength="60"
             bind:value={btnEyebrow}
             placeholder="Source Code"
-            class="w-full h-9 px-3 rounded-lg border border-[#E7E5E4] bg-[#FFFFFF] text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
+            class="w-full h-11 sm:h-9 px-3 rounded-lg border border-[#E7E5E4] bg-[#FFFFFF] text-[16px] sm:text-[13px] text-[#18181B] focus:outline-none focus:border-[#18181B]"
           />
         </div>
 
@@ -964,7 +1012,7 @@
             maxlength="200"
             bind:value={btnText}
             placeholder="Explore the repository and notes."
-            class="w-full h-9 px-3 rounded-lg border border-[#E7E5E4] bg-[#FFFFFF] font-serif italic text-[14px] text-[#1E2E42] focus:outline-none focus:border-[#18181B]"
+            class="w-full h-11 sm:h-9 px-3 rounded-lg border border-[#E7E5E4] bg-[#FFFFFF] font-serif italic text-[16px] sm:text-[14px] text-[#1E2E42] focus:outline-none focus:border-[#18181B]"
           />
         </div>
 
@@ -1011,20 +1059,23 @@
       onclick={() => (libraryOpen = false)}
       class="absolute inset-0 bg-[#18181B]/45 backdrop-blur-xs cursor-default"
     ></button>
-    <div class="relative z-10 w-full max-w-[720px] max-h-[82vh] rounded-2xl bg-[#FDFDFC] border border-[#E7E5E4] shadow-2xl flex flex-col overflow-hidden">
-      <div class="px-5 py-4 border-b border-[#E7E5E4] flex items-center justify-between">
-        <h3 class="font-serif text-[24px] text-[#18181B]">
+    <div class="relative z-10 w-full max-w-[720px] max-h-[calc(100dvh-2rem)] rounded-2xl bg-[#FDFDFC] border border-[#E7E5E4] shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-[#E7E5E4] flex items-center justify-between gap-3">
+        <h3 class="font-serif text-[22px] sm:text-[24px] text-[#18181B]">
           Select {libraryTarget === 'cover' ? 'cover image' : 'image to insert'}
         </h3>
         <button
           type="button"
           onclick={() => (libraryOpen = false)}
-          class="w-9 h-9 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[#18181B] cursor-pointer"
+          aria-label="Close library"
+          class="w-11 h-11 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[#18181B] hover:border-[#18181B] inline-flex items-center justify-center cursor-pointer shrink-0"
         >
-          ×
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
         </button>
       </div>
-      <div class="p-5 overflow-y-auto space-y-6">
+      <div class="p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain space-y-6">
         {#if media.filter((m) => libraryTarget === 'body' || m.kind !== 'video').length > 0}
           <div>
             <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#68686E] mb-3">Your uploads</p>
@@ -1075,15 +1126,28 @@
         {/if}
 
         <div>
-          <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#68686E] mb-3">Project screenshots</p>
+          <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#68686E] mb-3">
+            Project screenshots ({PROJECT_COVERS.length})
+          </p>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {#each PROJECT_COVERS as url}
+              {@const selected = libraryTarget === 'cover' && coverImage === url}
               <button
                 type="button"
-                onclick={() => selectFromLibrary(url)}
-                class="rounded-xl overflow-hidden border border-[#E7E5E4] hover:border-[#18181B] transition-colors cursor-pointer bg-[#FFFFFF]"
+                onclick={() => selectFromLibrary(url, friendlyAssetName(url))}
+                class={`relative text-left rounded-xl overflow-hidden border transition-colors cursor-pointer bg-[#FFFFFF] ${
+                  selected ? 'border-[#18181B] ring-1 ring-[#18181B]' : 'border-[#E7E5E4] hover:border-[#18181B]'
+                }`}
               >
-                <img src={url} alt={url} class="w-full aspect-[16/10] object-cover" />
+                <img src={url} alt={friendlyAssetName(url)} class="w-full aspect-[16/10] object-cover bg-[#F5F5F4]" />
+                {#if selected}
+                  <span class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-[#18181B] text-[#FDFDFC] text-[10px] font-medium">
+                    Selected
+                  </span>
+                {/if}
+                <p class="px-2.5 py-1.5 text-[11px] text-[#52525B] capitalize truncate border-t border-[#E7E5E4]">
+                  {friendlyAssetName(url)}
+                </p>
               </button>
             {/each}
           </div>

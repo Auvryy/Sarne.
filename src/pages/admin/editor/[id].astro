@@ -29,7 +29,7 @@ const mediaItems = story ? listMedia() : [];
     </div>
   </AdminLayout>
 ) : (
-  <AdminLayout title={`Edit: ${story.title}`} activeNav="editor">
+  <AdminLayout title={`Edit: ${story.title}`} activeNav="edit">
     <StoryEditor client:load initialStory={story} mediaItems={mediaItems} />
   </AdminLayout>
 )}

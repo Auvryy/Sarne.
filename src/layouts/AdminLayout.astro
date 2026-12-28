@@ -4,7 +4,7 @@ import BrandMark from '../components/BrandMark.astro';
 
 interface Props {
   title: string;
-  activeNav?: 'stories' | 'editor' | 'media' | 'settings' | 'security';
+  activeNav?: 'stories' | 'editor' | 'edit' | 'media' | 'settings' | 'security';
 }
 
 const { title, activeNav = 'stories' } = Astro.props;
@@ -25,7 +25,8 @@ const navItems = [
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#FDFDFC" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="sarne-csrf" content={csrfToken} />
     <title>{title} · Sarne Studio</title>
@@ -37,7 +38,7 @@ const navItems = [
       rel="stylesheet"
     />
   </head>
-  <body class="min-h-[100dvh] bg-[#FDFDFC] text-[#18181B] antialiased overflow-x-hidden">
+  <body class="min-h-[100dvh] bg-[#FDFDFC] text-[#18181B] antialiased overflow-x-clip">
     <div class="min-h-[100dvh] grid grid-cols-1 lg:grid-cols-[240px_1fr]">
       <!-- Desktop left studio sidebar -->
       <aside class="hidden lg:flex flex-col justify-between border-r border-[#E7E5E4] bg-[#FDFDFC] sticky top-0 h-[100dvh] px-5 py-6">
@@ -92,47 +93,65 @@ const navItems = [
       </aside>
 
       <!-- Mobile / tablet top studio bar -->
-      <div class="lg:hidden sticky top-0 z-30 bg-[#FDFDFC]/95 backdrop-blur-md border-b border-[#E7E5E4]">
+      <div class="lg:hidden sticky top-0 z-30 bg-[#FDFDFC]/97 backdrop-blur-md border-b border-[#E7E5E4]">
         <div class="px-4 h-14 flex items-center justify-between gap-3">
-          <a href="/admin" class="inline-flex items-center gap-2 text-[#18181B] shrink-0">
+          <a href="/admin" class="inline-flex items-center gap-2 min-h-11 text-[#18181B] shrink-0">
             <BrandMark size={22} />
-            <span class="font-sans text-[17px] font-semibold tracking-[-0.03em]">Studio</span>
+            <span class="font-sans text-[17px] font-semibold tracking-[-0.03em]">Sarne</span>
+            <span class="text-[10px] font-medium uppercase tracking-[0.1em] text-[#68686E]">Studio</span>
           </a>
 
-          <div class="flex items-center gap-3 shrink-0">
-            <a href="/" class="text-[13px] text-[#68686E] hover:text-[#18181B]">Blog ↗</a>
+          <div class="flex items-center gap-2 shrink-0">
+            <a href="/" class="min-h-11 inline-flex items-center px-2 text-[13px] font-medium text-[#18181B] hover:opacity-65">Blog ↗</a>
+            <span class="w-px h-4 bg-[#E7E5E4]" aria-hidden="true"></span>
             <button
               type="button"
               data-admin-logout
-              class="text-[13px] font-medium text-[#18181B] hover:opacity-65 cursor-pointer"
+              class="min-h-11 inline-flex items-center px-2 text-[13px] text-[#68686E] hover:text-[#18181B] cursor-pointer"
             >
               Sign out
             </button>
           </div>
         </div>
 
-        <nav
-          aria-label="Admin navigation"
-          class="px-4 pb-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar"
-        >
-          {navItems.map((item) => {
-            const active = activeNav === item.id;
-            return (
-              <a
-                href={item.href}
-                aria-current={active ? 'page' : undefined}
-                data-mobile-nav-chip
-                class={`shrink-0 px-3 py-1.5 rounded-full text-[13px] whitespace-nowrap transition-colors ${
-                  active
-                    ? 'bg-[#18181B] text-[#FDFDFC] font-medium'
-                    : 'bg-[#FFFFFF] text-[#3F3F46] border border-[#E7E5E4]'
-                }`}
-              >
-                {item.label}
-              </a>
-            );
-          })}
-        </nav>
+        <div class="relative">
+          <nav
+            aria-label="Admin navigation"
+            data-mobile-admin-nav
+            class="px-3 sm:px-4 pb-2.5 flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar scroll-smooth"
+          >
+            {navItems.map((item) => {
+              const active = activeNav === item.id;
+              const shortLabel = item.id === 'editor' ? 'New' : item.label;
+              return (
+                <a
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  aria-label={item.label}
+                  data-mobile-nav-chip
+                  class={`shrink-0 min-h-10 px-2.5 sm:px-3.5 inline-flex items-center rounded-full text-[12px] sm:text-[13px] whitespace-nowrap transition-colors ${
+                    active
+                      ? 'bg-[#18181B] text-[#FDFDFC] font-medium'
+                      : 'bg-[#FFFFFF] text-[#3F3F46] border border-[#E7E5E4]'
+                  }`}
+                >
+                  <span class="sm:hidden">{shortLabel}</span>
+                  <span class="hidden sm:inline">{item.label}</span>
+                </a>
+              );
+            })}
+          </nav>
+          <div
+            data-nav-fade-left
+            class="pointer-events-none hidden absolute inset-y-0 left-0 w-7 bg-gradient-to-r from-[#FDFDFC] to-transparent"
+            aria-hidden="true"
+          ></div>
+          <div
+            data-nav-fade-right
+            class="pointer-events-none hidden absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[#FDFDFC] to-transparent"
+            aria-hidden="true"
+          ></div>
+        </div>
       </div>
 
       <!-- Main studio content area -->
@@ -159,10 +178,24 @@ const navItems = [
         });
       });
 
+      const mobileNav = document.querySelector('[data-mobile-admin-nav]');
+      const fadeLeft = document.querySelector('[data-nav-fade-left]');
+      const fadeRight = document.querySelector('[data-nav-fade-right]');
+      const updateNavFades = () => {
+        if (!(mobileNav instanceof HTMLElement)) return;
+        const canLeft = mobileNav.scrollLeft > 4;
+        const canRight = mobileNav.scrollLeft + mobileNav.clientWidth < mobileNav.scrollWidth - 4;
+        fadeLeft?.classList.toggle('hidden', !canLeft);
+        fadeRight?.classList.toggle('hidden', !canRight);
+      };
+
       const activeChip = document.querySelector('[data-mobile-nav-chip][aria-current="page"]');
       if (activeChip instanceof HTMLElement) {
         activeChip.scrollIntoView({ inline: 'center', block: 'nearest' });
       }
+      updateNavFades();
+      mobileNav?.addEventListener('scroll', updateNavFades, { passive: true });
+      window.addEventListener('resize', updateNavFades);
     </script>
   </body>
 </html>

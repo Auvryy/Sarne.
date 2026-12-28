@@ -76,19 +76,19 @@
         required
         bind:value={username}
         placeholder="Username"
-        class="w-full h-11 px-3.5 rounded-xl bg-[#FFFFFF] border border-[#E7E5E4] text-[15px] text-[#18181B] placeholder:text-[#68686E]/70 focus:outline-none focus:border-[#18181B] transition-colors"
+        class="w-full h-12 px-3.5 rounded-xl bg-[#FFFFFF] border border-[#E7E5E4] text-[16px] text-[#18181B] placeholder:text-[#68686E]/70 focus:outline-none focus:border-[#18181B] transition-colors"
       />
     </div>
 
     <div>
-      <div class="flex items-center justify-between mb-1.5">
+      <div class="flex items-center justify-between mb-1">
         <label for="admin-password" class="block text-[13px] font-medium text-[#18181B]">
           Password
         </label>
         <button
           type="button"
           onclick={() => (showPassword = !showPassword)}
-          class="text-[12px] text-[#68686E] hover:text-[#18181B] cursor-pointer"
+          class="min-h-10 px-2.5 -mr-2.5 inline-flex items-center text-[13px] text-[#68686E] hover:text-[#18181B] cursor-pointer"
         >
           {showPassword ? 'Hide' : 'Show'}
         </button>
@@ -101,7 +101,7 @@
         required
         bind:value={password}
         placeholder="••••••••••••"
-        class="w-full h-11 px-3.5 rounded-xl bg-[#FFFFFF] border border-[#E7E5E4] text-[15px] text-[#18181B] placeholder:text-[#68686E]/70 focus:outline-none focus:border-[#18181B] transition-colors"
+        class="w-full h-12 px-3.5 rounded-xl bg-[#FFFFFF] border border-[#E7E5E4] text-[16px] text-[#18181B] placeholder:text-[#68686E]/70 focus:outline-none focus:border-[#18181B] transition-colors"
       />
     </div>
 
@@ -114,7 +114,7 @@
     <button
       type="submit"
       disabled={loading}
-      class="w-full h-11 rounded-full bg-[#18181B] text-[#FDFDFC] text-[14px] font-medium hover:opacity-88 transition-opacity cursor-pointer disabled:opacity-60"
+      class="w-full h-12 rounded-full bg-[#18181B] text-[#FDFDFC] text-[15px] font-medium hover:opacity-88 transition-opacity cursor-pointer disabled:opacity-60"
     >
       {loading ? 'Signing in...' : 'Sign in to Studio'}
     </button>

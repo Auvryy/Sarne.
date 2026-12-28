@@ -109,11 +109,11 @@
   });
 </script>
 
-<div class="max-w-[1080px] mx-auto px-5 sm:px-8 py-8 sm:py-10">
-  <div class="pb-7 border-b border-[#E7E5E4] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+<div class="max-w-[1080px] mx-auto px-4 sm:px-8 py-6 sm:py-10 pb-[max(2rem,env(safe-area-inset-bottom))]">
+  <div class="pb-6 sm:pb-7 border-b border-[#E7E5E4] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
     <div>
       <p class="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#68686E]">Library</p>
-      <h1 class="mt-2 font-serif text-[38px] sm:text-[46px] font-normal leading-none tracking-[-0.025em] text-[#18181B]">
+      <h1 class="mt-2 font-serif text-[34px] sm:text-[46px] font-normal leading-none tracking-[-0.025em] text-[#18181B]">
         Media
       </h1>
     </div>
@@ -131,35 +131,41 @@
           input.value = '';
         }}
       />
-      <button
-        type="button"
-        disabled={uploading}
-        onclick={() => fileInput?.click()}
-        class="h-11 px-5 rounded-full bg-[#18181B] text-[#FDFDFC] text-[14px] font-medium hover:opacity-88 transition-opacity cursor-pointer disabled:opacity-60"
-      >
-        {uploading ? 'Validating & uploading...' : '+ Upload media'}
-      </button>
+      {#if items.length > 0}
+        <button
+          type="button"
+          disabled={uploading}
+          onclick={() => fileInput?.click()}
+          class="w-full sm:w-auto h-11 px-5 rounded-full bg-[#18181B] text-[#FDFDFC] text-[14px] font-medium hover:opacity-88 transition-opacity cursor-pointer disabled:opacity-60"
+        >
+          {uploading ? 'Validating & uploading...' : '+ Upload media'}
+        </button>
+      {/if}
     </div>
   </div>
 
-  <!-- Drop / Paste Zone -->
-  <div
-    class="mt-6 rounded-2xl border border-dashed border-[#D4CFC6] bg-[#FCF8F0]/60 px-6 py-8 text-center"
-    role="region"
-    aria-label="Media drop zone"
+  <!-- Tap / Drop / Paste Zone -->
+  <button
+    type="button"
+    disabled={uploading}
+    onclick={() => fileInput?.click()}
     ondragover={(e) => e.preventDefault()}
     ondrop={(e) => {
       e.preventDefault();
       if (e.dataTransfer?.files?.length) void handleUploads(e.dataTransfer.files);
     }}
+    class="mt-6 w-full rounded-2xl border border-dashed border-[#D4CFC6] bg-[#FCF8F0]/60 hover:border-[#18181B]/40 transition-colors px-5 sm:px-6 py-7 sm:py-8 text-center cursor-pointer disabled:opacity-60"
   >
-    <p class="font-serif text-[22px] text-[#18181B]">
-      Paste an image (<kbd class="font-sans text-[13px] px-1.5 py-0.5 rounded bg-[#FFFFFF] border border-[#E7E5E4]">Ctrl+V</kbd>) or drop photos, GIFs, and videos here
+    <p class="font-serif text-[20px] sm:text-[22px] text-[#18181B]">
+      <span class="sm:hidden">Tap to upload photos, GIFs, or videos</span>
+      <span class="hidden sm:inline">
+        Paste an image (<kbd class="font-sans text-[13px] px-1.5 py-0.5 rounded bg-[#FFFFFF] border border-[#E7E5E4]">Ctrl+V</kbd>) or drop photos, GIFs, and videos here
+      </span>
     </p>
     <p class="text-[13px] text-[#68686E] mt-1.5">
       JPEG, PNG, GIF, WebP, or AVIF (up to 10 MB) and MP4 or WebM videos (up to 50 MB). SVG and scripts are blocked.
     </p>
-  </div>
+  </button>
 
   {#if error}
     <div role="alert" class="mt-4 rounded-xl border border-[#C5543E]/35 bg-[#C5543E]/6 px-4 py-2.5 text-[13px] text-[#8F3524]">
@@ -173,12 +179,14 @@
   {/if}
 
   {#if items.length === 0}
-    <div class="py-16 text-center">
-      <p class="font-serif text-[22px] text-[#18181B]">No uploaded media yet</p>
-      <p class="text-[14px] text-[#68686E] mt-1">Uploaded photos, GIFs, and videos appear here and in the story editor.</p>
+    <div class="py-12 sm:py-16 text-center max-w-[440px] mx-auto">
+      <p class="font-serif text-[22px] text-[#18181B]">No custom uploads yet</p>
+      <p class="text-[14px] text-[#68686E] mt-1.5 leading-relaxed">
+        Seeded project screenshots are already built into the Story Editor library. New uploads appear here.
+      </p>
     </div>
   {:else}
-    <div class="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+    <div class="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
       {#each items as item (item.id)}
         <article class="rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF] overflow-hidden flex flex-col">
           <div class="relative aspect-[16/10] bg-[#18181B] overflow-hidden">
@@ -203,7 +211,7 @@
               <button
                 type="button"
                 onclick={() => copy(item.url, 'URL')}
-                class="h-8 px-3 rounded-full border border-[#E7E5E4] bg-[#FDFDFC] text-[12px] font-medium text-[#18181B] hover:border-[#18181B] cursor-pointer"
+                class="h-10 sm:h-8 px-3.5 sm:px-3 rounded-full border border-[#E7E5E4] bg-[#FDFDFC] text-[13px] sm:text-[12px] font-medium text-[#18181B] hover:border-[#18181B] cursor-pointer"
               >
                 Copy URL
               </button>
@@ -215,7 +223,7 @@
                     'Markdown'
                   )
                 }
-                class="h-8 px-3 rounded-full border border-[#E7E5E4] bg-[#FDFDFC] text-[12px] font-medium text-[#18181B] hover:border-[#18181B] cursor-pointer"
+                class="h-10 sm:h-8 px-3.5 sm:px-3 rounded-full border border-[#E7E5E4] bg-[#FDFDFC] text-[13px] sm:text-[12px] font-medium text-[#18181B] hover:border-[#18181B] cursor-pointer"
               >
                 Markdown
               </button>
@@ -225,14 +233,14 @@
                     type="button"
                     disabled={busyIds.has(item.id)}
                     onclick={() => removeItem(item.id)}
-                    class="h-8 px-3 rounded-full bg-[#C5543E] text-[#FDFDFC] text-[12px] font-medium cursor-pointer disabled:opacity-50"
+                    class="h-10 sm:h-8 px-3.5 sm:px-3 rounded-full bg-[#C5543E] text-[#FDFDFC] text-[13px] sm:text-[12px] font-medium cursor-pointer disabled:opacity-50"
                   >
                     {busyIds.has(item.id) ? 'Deleting...' : 'Confirm'}
                   </button>
                   <button
                     type="button"
                     onclick={() => (pendingDeleteId = null)}
-                    class="h-8 px-2 text-[12px] text-[#68686E] hover:text-[#18181B] cursor-pointer"
+                    class="h-10 sm:h-8 px-2.5 sm:px-2 text-[13px] sm:text-[12px] text-[#68686E] hover:text-[#18181B] cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -241,7 +249,7 @@
                 <button
                   type="button"
                   onclick={() => (pendingDeleteId = item.id)}
-                  class="h-8 px-2.5 text-[12px] text-[#68686E] hover:text-[#C5543E] cursor-pointer ml-auto"
+                  class="h-10 sm:h-8 px-3 sm:px-2.5 text-[13px] sm:text-[12px] text-[#68686E] hover:text-[#C5543E] cursor-pointer ml-auto"
                 >
                   Delete
                 </button>

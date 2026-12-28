@@ -29,7 +29,8 @@ try {
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#FDFDFC" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Sign in · Sarne Studio</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
@@ -40,7 +41,7 @@ try {
       rel="stylesheet"
     />
   </head>
-  <body class="min-h-[100dvh] grid place-items-center bg-[#FDFDFC] text-[#18181B] px-5 py-12 antialiased">
+  <body class="min-h-[100dvh] grid place-items-center bg-[#FDFDFC] text-[#18181B] px-4 py-6 sm:py-12 pb-[max(1.5rem,env(safe-area-inset-bottom))] antialiased overflow-x-clip">
     <div class="w-full max-w-[420px]">
       <div class="text-center mb-8">
         <a href="/" class="inline-flex items-center gap-2.5 text-[#18181B] hover:opacity-75 transition-opacity">
@@ -60,7 +61,7 @@ try {
       </div>
 
       <p class="mt-6 text-center text-[13px] text-[#68686E]">
-        <a href="/" class="hover:text-[#18181B] transition-colors">← Back to public blog</a>
+        <a href="/" class="inline-flex items-center min-h-10 px-2 hover:text-[#18181B] transition-colors">← Back to public blog</a>
       </p>
     </div>
   </body>

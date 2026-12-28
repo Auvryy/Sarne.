@@ -37,6 +37,27 @@
     { label: 'XSS & headers', detail: 'sanitize-html Markdown pipeline, CSP, nosniff, DENY framing' },
   ];
 
+  function summarizeUserAgent(ua: string): string {
+    if (!ua) return 'Unknown device';
+    let browser = 'Browser';
+    if (/Edg\//i.test(ua)) browser = 'Edge';
+    else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+    else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+    else if (/Chrome\//i.test(ua) && !/Chromium/i.test(ua)) browser = 'Chrome';
+    else if (/Chromium\//i.test(ua)) browser = 'Chromium';
+    else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browser = 'Safari';
+    else if (/curl\//i.test(ua)) browser = 'curl';
+
+    let os = '';
+    if (/Android/i.test(ua)) os = 'Android';
+    else if (/Mobile/i.test(ua)) os = 'Mobile';
+    else if (/Windows/i.test(ua)) os = 'Windows';
+    else if (/Mac OS X|Macintosh/i.test(ua)) os = 'macOS';
+    else if (/Linux/i.test(ua)) os = 'Linux';
+
+    return os ? `${browser} · ${os}` : browser;
+  }
+
   async function refresh() {
     try {
       const res = await adminFetch('/api/admin/security');
@@ -75,11 +96,11 @@
   }
 </script>
 
-<div class="max-w-[1080px] mx-auto px-5 sm:px-8 py-8 sm:py-10 space-y-10">
-  <div class="pb-7 border-b border-[#E7E5E4] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+<div class="max-w-[1080px] mx-auto px-4 sm:px-8 py-6 sm:py-10 pb-[max(2rem,env(safe-area-inset-bottom))] space-y-8 sm:space-y-10">
+  <div class="pb-6 sm:pb-7 border-b border-[#E7E5E4] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
     <div>
       <p class="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#68686E]">Protection</p>
-      <h1 class="mt-2 font-serif text-[38px] sm:text-[46px] font-normal leading-none tracking-[-0.025em] text-[#18181B]">
+      <h1 class="mt-2 font-serif text-[34px] sm:text-[46px] font-normal leading-none tracking-[-0.025em] text-[#18181B]">
         Security
       </h1>
     </div>
@@ -99,9 +120,21 @@
     <h2 class="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#68686E] mb-4">
       Active Controls
     </h2>
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 border-t border-l border-[#E7E5E4] rounded-2xl overflow-hidden bg-[#FFFFFF]">
-      {#each protections as item}
-        <div class="p-4 border-r border-b border-[#E7E5E4]">
+    <div class="rounded-2xl border border-[#E7E5E4] overflow-hidden bg-[#FFFFFF] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+      {#each protections as item, idx}
+        <div
+          class={`p-4 border-[#E7E5E4] ${
+            idx < protections.length - 1 ? 'border-b' : ''
+          } ${
+            idx >= protections.length - 2 ? 'sm:border-b-0' : 'sm:border-b'
+          } ${
+            idx % 2 === 0 ? 'sm:border-r' : 'sm:border-r-0'
+          } ${
+            idx >= protections.length - 3 ? 'lg:border-b-0' : 'lg:border-b'
+          } ${
+            idx % 3 !== 2 ? 'lg:border-r' : 'lg:border-r-0'
+          }`}
+        >
           <p class="text-[13px] font-semibold text-[#18181B]">{item.label}</p>
           <p class="text-[12px] text-[#68686E] mt-1 leading-relaxed">{item.detail}</p>
         </div>
@@ -120,7 +153,7 @@
           type="button"
           disabled={revoking}
           onclick={revokeOthers}
-          class="h-8 px-4 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[12px] font-medium text-[#18181B] hover:border-[#C5543E] hover:text-[#C5543E] transition-colors cursor-pointer"
+          class="h-10 sm:h-8 px-4 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[13px] sm:text-[12px] font-medium text-[#18181B] hover:border-[#C5543E] hover:text-[#C5543E] transition-colors cursor-pointer"
         >
           {revoking ? 'Revoking...' : 'Revoke all other sessions'}
         </button>
@@ -138,7 +171,28 @@
       </div>
     {/if}
 
-    <div class="rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF] overflow-x-auto">
+    <!-- Mobile stacked cards -->
+    <div class="md:hidden divide-y divide-[#E7E5E4] rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF]">
+      {#each sessions as s (s.id)}
+        <div class="p-4 space-y-1.5 text-[13px]">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="font-mono text-[12px] text-[#18181B]">{s.id}</span>
+              {#if s.current}
+                <span class="px-2 py-0.5 rounded-full bg-[#18181B] text-[#FDFDFC] text-[10px] font-medium">
+                  Current
+                </span>
+              {/if}
+            </div>
+            <span class="text-[12px] text-[#68686E] tabular-nums">{formatShortDate(s.lastSeenAt)}</span>
+          </div>
+          <p class="text-[12px] text-[#52525B]" title={s.userAgent}>{summarizeUserAgent(s.userAgent)} · {s.ip}</p>
+        </div>
+      {/each}
+    </div>
+
+    <!-- Tablet / desktop table -->
+    <div class="hidden md:block rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF] overflow-x-auto">
       <table class="w-full text-left text-[13px]">
         <thead class="border-b border-[#E7E5E4] text-[11px] uppercase tracking-[0.08em] text-[#68686E]">
           <tr>
@@ -160,7 +214,7 @@
                 {/if}
               </td>
               <td class="px-4 py-3 whitespace-nowrap text-[#52525B]">{s.ip}</td>
-              <td class="px-4 py-3 max-w-[300px] truncate text-[#52525B]">{s.userAgent}</td>
+              <td class="px-4 py-3 max-w-[300px] truncate text-[#52525B]" title={s.userAgent}>{summarizeUserAgent(s.userAgent)}</td>
               <td class="px-4 py-3 whitespace-nowrap text-[#68686E] tabular-nums">{formatShortDate(s.lastSeenAt)}</td>
             </tr>
           {/each}
@@ -174,7 +228,29 @@
     <h2 class="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#68686E] mb-4">
       Recent Audit Log
     </h2>
-    <div class="rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF] overflow-x-auto">
+
+    <!-- Mobile stacked cards -->
+    <div class="md:hidden divide-y divide-[#E7E5E4] rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF]">
+      {#if logs.length === 0}
+        <p class="px-4 py-8 text-center text-[13px] text-[#68686E]">No audit events recorded yet.</p>
+      {:else}
+        {#each logs as log (log.id)}
+          <div class="p-4 space-y-1 text-[13px]">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-mono text-[12px] text-[#18181B] break-all">{log.event}</span>
+              <span class="text-[12px] text-[#68686E] tabular-nums">{formatShortDate(log.createdAt)}</span>
+            </div>
+            <p class="text-[12px] text-[#52525B]">{log.actor} · {log.ip}</p>
+            {#if log.detail}
+              <p class="text-[12px] text-[#68686E] break-words leading-relaxed">{log.detail}</p>
+            {/if}
+          </div>
+        {/each}
+      {/if}
+    </div>
+
+    <!-- Tablet / desktop table -->
+    <div class="hidden md:block rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF] overflow-x-auto">
       <table class="w-full text-left text-[13px]">
         <thead class="border-b border-[#E7E5E4] text-[11px] uppercase tracking-[0.08em] text-[#68686E]">
           <tr>

@@ -95,10 +95,10 @@
   }
 </script>
 
-<div class="max-w-[780px] mx-auto px-5 sm:px-8 py-8 sm:py-10">
-  <div class="pb-7 border-b border-[#E7E5E4]">
+<div class="max-w-[780px] mx-auto px-4 sm:px-8 py-6 sm:py-10 pb-[max(2rem,env(safe-area-inset-bottom))]">
+  <div class="pb-6 sm:pb-7 border-b border-[#E7E5E4]">
     <p class="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#68686E]">Configuration</p>
-    <h1 class="mt-2 font-serif text-[38px] sm:text-[46px] font-normal leading-none tracking-[-0.025em] text-[#18181B]">
+    <h1 class="mt-2 font-serif text-[34px] sm:text-[46px] font-normal leading-none tracking-[-0.025em] text-[#18181B]">
       Settings
     </h1>
     <p class="mt-2 text-[14px] text-[#68686E]">
@@ -117,14 +117,14 @@
     </div>
   {/if}
 
-  <form onsubmit={save} class="mt-8 space-y-8">
+  <form onsubmit={save} class="mt-6 sm:mt-8 space-y-6 sm:space-y-8">
     <!-- Author Profile -->
-    <section class="rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF] p-6 space-y-5" onpaste={onPaste}>
+    <section class="rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF] p-4 sm:p-6 space-y-5" onpaste={onPaste}>
       <h2 class="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#68686E]">
         Author Profile
       </h2>
 
-      <div class="flex flex-wrap items-center gap-5 pb-4 border-b border-[#E7E5E4]">
+      <div class="flex flex-wrap items-center gap-4 sm:gap-5 pb-4 border-b border-[#E7E5E4]">
         <img
           src={authorAvatar}
           alt={authorName}
@@ -147,44 +147,46 @@
             type="button"
             disabled={uploading}
             onclick={() => fileInput?.click()}
-            class="h-8 px-3.5 rounded-full bg-[#18181B] text-[#FDFDFC] text-[12px] font-medium cursor-pointer disabled:opacity-60"
+            class="h-10 sm:h-8 px-4 sm:px-3.5 rounded-full bg-[#18181B] text-[#FDFDFC] text-[13px] sm:text-[12px] font-medium cursor-pointer disabled:opacity-60"
           >
             {uploading ? 'Uploading...' : 'Upload avatar'}
           </button>
-          <p class="text-[12px] text-[#68686E]">Or paste an image anywhere inside this card.</p>
+          <p class="hidden [@media(hover:hover)_and_(pointer:fine)]:block text-[12px] text-[#68686E]">
+            Or paste an image anywhere inside this card.
+          </p>
         </div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label for="st-aname" class="block text-[13px] font-medium text-[#18181B] mb-1">Display name</label>
-          <input id="st-aname" type="text" required bind:value={authorName} class="w-full h-10 px-3.5 rounded-xl border border-[#E7E5E4] bg-[#FDFDFC] text-[14px] focus:outline-none focus:border-[#18181B]" />
+          <input id="st-aname" type="text" required bind:value={authorName} class="w-full h-11 sm:h-10 px-3.5 rounded-xl border border-[#E7E5E4] bg-[#FDFDFC] text-[16px] sm:text-[14px] focus:outline-none focus:border-[#18181B]" />
         </div>
         <div>
           <label for="st-arole" class="block text-[13px] font-medium text-[#18181B] mb-1">Role</label>
-          <input id="st-arole" type="text" bind:value={authorRole} class="w-full h-10 px-3.5 rounded-xl border border-[#E7E5E4] bg-[#FDFDFC] text-[14px] focus:outline-none focus:border-[#18181B]" />
+          <input id="st-arole" type="text" bind:value={authorRole} class="w-full h-11 sm:h-10 px-3.5 rounded-xl border border-[#E7E5E4] bg-[#FDFDFC] text-[16px] sm:text-[14px] focus:outline-none focus:border-[#18181B]" />
         </div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label for="st-aloc" class="block text-[13px] font-medium text-[#18181B] mb-1">Location</label>
-          <input id="st-aloc" type="text" bind:value={authorLocation} class="w-full h-10 px-3.5 rounded-xl border border-[#E7E5E4] bg-[#FDFDFC] text-[14px] focus:outline-none focus:border-[#18181B]" />
+          <input id="st-aloc" type="text" bind:value={authorLocation} class="w-full h-11 sm:h-10 px-3.5 rounded-xl border border-[#E7E5E4] bg-[#FDFDFC] text-[16px] sm:text-[14px] focus:outline-none focus:border-[#18181B]" />
         </div>
         <div>
-          <label for="st-aemail" class="block text-[13px] font-medium text-[#18181B] mb-1">Public email</label>
-          <input id="st-aemail" type="text" bind:value={authorEmail} class="w-full h-10 px-3.5 rounded-xl border border-[#E7E5E4] bg-[#FDFDFC] text-[14px] focus:outline-none focus:border-[#18181B]" />
+          <label for="st-aemail" class="block text-[13px] font-medium text-[#18181B] mb-1">Contact email or URL</label>
+          <input id="st-aemail" type="text" bind:value={authorEmail} class="w-full h-11 sm:h-10 px-3.5 rounded-xl border border-[#E7E5E4] bg-[#FDFDFC] text-[16px] sm:text-[14px] focus:outline-none focus:border-[#18181B]" />
         </div>
       </div>
 
       <div>
         <label for="st-abio" class="block text-[13px] font-medium text-[#18181B] mb-1">Short biography</label>
-        <textarea id="st-abio" rows="3" bind:value={authorBio} class="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E5E4] bg-[#FDFDFC] text-[14px] leading-relaxed focus:outline-none focus:border-[#18181B]"></textarea>
+        <textarea id="st-abio" rows="3" bind:value={authorBio} class="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E5E4] bg-[#FDFDFC] text-[16px] sm:text-[14px] leading-relaxed focus:outline-none focus:border-[#18181B]"></textarea>
       </div>
     </section>
 
     <!-- Site Metadata -->
-    <section class="rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF] p-6 space-y-5">
+    <section class="rounded-2xl border border-[#E7E5E4] bg-[#FFFFFF] p-4 sm:p-6 space-y-5">
       <h2 class="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#68686E]">
         Site Identity
       </h2>
@@ -192,22 +194,22 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label for="st-name" class="block text-[13px] font-medium text-[#18181B] mb-1">Blog name</label>
-          <input id="st-name" type="text" required bind:value={siteName} class="w-full h-10 px-3.5 rounded-xl border border-[#E7E5E4] bg-[#FDFDFC] text-[14px] focus:outline-none focus:border-[#18181B]" />
+          <input id="st-name" type="text" required bind:value={siteName} class="w-full h-11 sm:h-10 px-3.5 rounded-xl border border-[#E7E5E4] bg-[#FDFDFC] text-[16px] sm:text-[14px] focus:outline-none focus:border-[#18181B]" />
         </div>
         <div>
           <label for="st-copy" class="block text-[13px] font-medium text-[#18181B] mb-1">Copyright line</label>
-          <input id="st-copy" type="text" required bind:value={copyright} class="w-full h-10 px-3.5 rounded-xl border border-[#E7E5E4] bg-[#FDFDFC] text-[14px] focus:outline-none focus:border-[#18181B]" />
+          <input id="st-copy" type="text" required bind:value={copyright} class="w-full h-11 sm:h-10 px-3.5 rounded-xl border border-[#E7E5E4] bg-[#FDFDFC] text-[16px] sm:text-[14px] focus:outline-none focus:border-[#18181B]" />
         </div>
       </div>
 
       <div>
         <label for="st-tag" class="block text-[13px] font-medium text-[#18181B] mb-1">Tagline</label>
-        <input id="st-tag" type="text" bind:value={tagline} class="w-full h-10 px-3.5 rounded-xl border border-[#E7E5E4] bg-[#FDFDFC] text-[14px] focus:outline-none focus:border-[#18181B]" />
+        <input id="st-tag" type="text" bind:value={tagline} class="w-full h-11 sm:h-10 px-3.5 rounded-xl border border-[#E7E5E4] bg-[#FDFDFC] text-[16px] sm:text-[14px] focus:outline-none focus:border-[#18181B]" />
       </div>
 
       <div>
         <label for="st-desc" class="block text-[13px] font-medium text-[#18181B] mb-1">Meta description</label>
-        <textarea id="st-desc" rows="2" bind:value={description} class="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E5E4] bg-[#FDFDFC] text-[14px] leading-relaxed focus:outline-none focus:border-[#18181B]"></textarea>
+        <textarea id="st-desc" rows="2" bind:value={description} class="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E5E4] bg-[#FDFDFC] text-[16px] sm:text-[14px] leading-relaxed focus:outline-none focus:border-[#18181B]"></textarea>
       </div>
     </section>
 
@@ -215,7 +217,7 @@
       <button
         type="submit"
         disabled={saving}
-        class="h-11 px-6 rounded-full bg-[#18181B] text-[#FDFDFC] text-[14px] font-medium hover:opacity-88 transition-opacity cursor-pointer disabled:opacity-60"
+        class="w-full sm:w-auto h-12 sm:h-11 px-6 rounded-full bg-[#18181B] text-[#FDFDFC] text-[14px] font-medium hover:opacity-88 transition-opacity cursor-pointer disabled:opacity-60"
       >
         {saving ? 'Saving...' : 'Save changes'}
       </button>

@@ -147,76 +147,76 @@
   }
 </script>
 
-<div class="max-w-[1080px] mx-auto px-5 sm:px-8 py-8 sm:py-10">
+<div class="max-w-[1080px] mx-auto px-4 sm:px-8 py-5 sm:py-10 pb-[max(2rem,env(safe-area-inset-bottom))]">
   <!-- Header -->
-  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-7 border-b border-[#E7E5E4]">
+  <div class="flex items-end justify-between gap-3 pb-4 sm:pb-6 border-b border-[#E7E5E4]">
     <div>
-      <p class="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#68686E]">Workspace</p>
-      <h1 class="mt-2 font-serif text-[38px] sm:text-[46px] font-normal leading-none tracking-[-0.025em] text-[#18181B]">
+      <p class="text-[11px] sm:text-[12px] font-semibold uppercase tracking-[0.14em] text-[#68686E]">Workspace</p>
+      <h1 class="mt-1 sm:mt-2 font-serif text-[32px] sm:text-[46px] font-normal leading-none tracking-[-0.025em] text-[#18181B]">
         Stories
       </h1>
     </div>
 
     <a
       href="/admin/editor"
-      class="inline-flex items-center justify-center gap-2 rounded-full bg-[#18181B] text-[#FDFDFC] px-5 h-11 text-[14px] font-medium hover:opacity-88 transition-opacity w-fit"
+      class="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#18181B] text-[#FDFDFC] px-4 sm:px-5 h-10 sm:h-11 text-[13px] sm:text-[14px] font-medium hover:opacity-88 transition-opacity w-fit shrink-0"
     >
       <span>+ New story</span>
     </a>
   </div>
 
-  <!-- Minimal hairline KPI bar (clickable filters & media link) -->
-  <div class="grid grid-cols-2 sm:grid-cols-5 border-b border-[#E7E5E4] divide-y sm:divide-y-0 sm:divide-x divide-[#E7E5E4]">
+  <!-- Minimal hairline KPI bar (compact 4+link on mobile so stories sit above the fold) -->
+  <div class="grid grid-cols-4 sm:grid-cols-5 border-b border-[#E7E5E4]">
     <button
       type="button"
       onclick={() => (statusFilter = 'all')}
-      class="py-4 pr-4 text-left hover:bg-[#F5F5F4]/60 transition-colors cursor-pointer"
+      class="py-2.5 sm:py-3.5 px-2 sm:px-4 text-left border-r border-[#E7E5E4] hover:bg-[#F5F5F4]/60 transition-colors cursor-pointer"
     >
-      <p class="text-[12px] text-[#68686E]">Total</p>
-      <p class="font-serif text-[28px] text-[#18181B] tabular-nums leading-tight mt-0.5">{computedStats.total}</p>
+      <p class="text-[11px] sm:text-[12px] text-[#68686E]">Total</p>
+      <p class="font-serif text-[22px] sm:text-[28px] text-[#18181B] tabular-nums leading-tight mt-0.5">{computedStats.total}</p>
     </button>
     <button
       type="button"
       onclick={() => (statusFilter = 'published')}
-      class="py-4 sm:px-4 text-left hover:bg-[#F5F5F4]/60 transition-colors cursor-pointer"
+      class="py-2.5 sm:py-3.5 px-2 sm:px-4 text-left border-r border-[#E7E5E4] hover:bg-[#F5F5F4]/60 transition-colors cursor-pointer"
     >
-      <p class="text-[12px] text-[#68686E]">Published</p>
-      <p class="font-serif text-[28px] text-[#18181B] tabular-nums leading-tight mt-0.5">{computedStats.published}</p>
+      <p class="text-[11px] sm:text-[12px] text-[#68686E]">Published</p>
+      <p class="font-serif text-[22px] sm:text-[28px] text-[#18181B] tabular-nums leading-tight mt-0.5">{computedStats.published}</p>
     </button>
     <button
       type="button"
       onclick={() => (statusFilter = 'draft')}
-      class="py-4 pr-4 sm:px-4 text-left hover:bg-[#F5F5F4]/60 transition-colors cursor-pointer"
+      class="py-2.5 sm:py-3.5 px-2 sm:px-4 text-left border-r border-[#E7E5E4] hover:bg-[#F5F5F4]/60 transition-colors cursor-pointer"
     >
-      <p class="text-[12px] text-[#68686E]">Drafts</p>
-      <p class="font-serif text-[28px] text-[#18181B] tabular-nums leading-tight mt-0.5">{computedStats.drafts}</p>
+      <p class="text-[11px] sm:text-[12px] text-[#68686E]">Draft</p>
+      <p class="font-serif text-[22px] sm:text-[28px] text-[#18181B] tabular-nums leading-tight mt-0.5">{computedStats.drafts}</p>
     </button>
     <button
       type="button"
       onclick={() => (statusFilter = 'featured')}
-      class="py-4 sm:px-4 text-left hover:bg-[#F5F5F4]/60 transition-colors cursor-pointer"
+      class="py-2.5 sm:py-3.5 px-2 sm:px-4 text-left sm:border-r border-[#E7E5E4] hover:bg-[#F5F5F4]/60 transition-colors cursor-pointer"
     >
-      <p class="text-[12px] text-[#68686E]">Featured</p>
-      <p class="font-serif text-[28px] text-[#18181B] tabular-nums leading-tight mt-0.5">{computedStats.featured}</p>
+      <p class="text-[11px] sm:text-[12px] text-[#68686E]">Featured</p>
+      <p class="font-serif text-[22px] sm:text-[28px] text-[#18181B] tabular-nums leading-tight mt-0.5">{computedStats.featured}</p>
     </button>
     <a
       href="/admin/media"
-      class="py-4 col-span-2 sm:col-span-1 sm:pl-4 block hover:bg-[#F5F5F4]/60 transition-colors"
+      class="hidden sm:block py-3.5 px-4 hover:bg-[#F5F5F4]/60 transition-colors"
     >
-      <p class="text-[12px] text-[#68686E]">Uploads →</p>
+      <p class="text-[12px] text-[#68686E]">Custom uploads →</p>
       <p class="font-serif text-[28px] text-[#18181B] tabular-nums leading-tight mt-0.5">{computedStats.uploads}</p>
     </a>
   </div>
 
   <!-- Filter toolbar -->
-  <div class="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E7E5E4]">
-    <div class="flex flex-wrap items-center gap-2">
+  <div class="py-3.5 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 border-b border-[#E7E5E4]">
+    <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
       {#each (['all', 'published', 'draft', 'featured'] as const) as opt}
         {@const active = statusFilter === opt}
         <button
           type="button"
           onclick={() => (statusFilter = opt)}
-          class={`rounded-full h-9 px-4 text-[13px] font-medium capitalize transition-colors cursor-pointer ${
+          class={`shrink-0 rounded-full h-10 sm:h-9 px-3.5 sm:px-4 text-[13px] font-medium capitalize transition-colors cursor-pointer whitespace-nowrap ${
             active
               ? 'bg-[#18181B] text-[#FDFDFC]'
               : 'bg-[#FFFFFF] text-[#18181B] border border-[#E7E5E4] hover:border-[#18181B]'
@@ -231,7 +231,7 @@
       type="text"
       bind:value={query}
       placeholder="Filter by title, topic, or slug..."
-      class="w-full sm:w-72 h-9 px-3.5 rounded-full bg-[#FFFFFF] border border-[#E7E5E4] text-[13px] text-[#18181B] placeholder:text-[#68686E] focus:outline-none focus:border-[#18181B]"
+      class="w-full sm:w-72 h-11 sm:h-9 px-3.5 rounded-full bg-[#FFFFFF] border border-[#E7E5E4] text-[16px] sm:text-[13px] text-[#18181B] placeholder:text-[#68686E] focus:outline-none focus:border-[#18181B]"
     />
   </div>
 
@@ -250,26 +250,26 @@
   {:else}
     <div class="divide-y divide-[#E7E5E4]">
       {#each filtered as story (story.id)}
-        <div class="py-5 flex flex-col md:flex-row md:items-center gap-4 justify-between">
-          <div class="flex items-start gap-4 min-w-0">
-            <a href={`/admin/editor/${story.id}`} class="shrink-0 w-24 aspect-[16/10] rounded-lg overflow-hidden bg-[#F5F5F4] block border border-[#E7E5E4]">
+        <div class="py-4 sm:py-5 flex flex-col lg:flex-row lg:items-center gap-3.5 sm:gap-4 justify-between">
+          <div class="flex items-start gap-3.5 sm:gap-4 min-w-0">
+            <a href={`/admin/editor/${story.id}`} class="shrink-0 w-20 sm:w-24 aspect-[16/10] rounded-lg overflow-hidden bg-[#F5F5F4] block border border-[#E7E5E4]">
               <img src={story.coverImage} alt={story.coverAlt} class="w-full h-full object-cover" />
             </a>
 
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2 text-[12px]">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[12px]">
                 <span class="font-semibold text-[#18181B]">{story.topic}</span>
                 <span
-                  class={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                  class={`px-2 py-0.5 rounded-full text-[11px] font-medium capitalize ${
                     story.status === 'published'
-                      ? 'bg-[#18181B] text-[#FDFDFC]'
+                      ? 'bg-[#F4F4F2] text-[#18181B] border border-[#E7E5E4]'
                       : 'bg-[#FCF8F0] text-[#1E2E42] border border-[#E7E5E4]'
                   }`}
                 >
                   {story.status}
                 </span>
                 {#if story.featured}
-                  <span class="px-2 py-0.5 rounded-full text-[11px] font-medium border border-[#E7E5E4] text-[#18181B]">
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-medium border border-[#E7E5E4] text-[#52525B]">
                     Featured
                   </span>
                 {/if}
@@ -277,7 +277,7 @@
 
               <a
                 href={`/admin/editor/${story.id}`}
-                class="block font-serif text-[22px] leading-snug text-[#18181B] hover:opacity-70 transition-opacity truncate mt-1"
+                class="block font-serif text-[20px] sm:text-[22px] leading-snug text-[#18181B] hover:opacity-70 transition-opacity line-clamp-2 mt-1"
               >
                 {story.fullTitle}
               </a>
@@ -289,53 +289,53 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              disabled={busyIds.has(story.id)}
-              onclick={() => toggleFeatured(story)}
-              class="h-8 px-3 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[12px] font-medium text-[#18181B] hover:border-[#18181B] transition-colors cursor-pointer disabled:opacity-50"
+            <a
+              href={`/admin/editor/${story.id}`}
+              class="h-10 sm:h-8 px-4 sm:px-3.5 rounded-full bg-[#18181B] text-[#FDFDFC] text-[13px] sm:text-[12px] font-medium hover:opacity-88 transition-opacity inline-flex items-center"
             >
-              {story.featured ? 'Unfeature' : 'Feature'}
-            </button>
-
-            <button
-              type="button"
-              disabled={busyIds.has(story.id)}
-              onclick={() => toggleStatus(story)}
-              class="h-8 px-3 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[12px] font-medium text-[#18181B] hover:border-[#18181B] transition-colors cursor-pointer disabled:opacity-50"
-            >
-              {story.status === 'published' ? 'Unpublish' : 'Publish'}
-            </button>
+              Edit
+            </a>
 
             <a
               href={`/stories/${story.slug}${story.status === 'draft' ? '?preview=1' : ''}`}
               target="_blank"
               rel="noopener"
-              class="h-8 px-3 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[12px] font-medium text-[#68686E] hover:text-[#18181B] hover:border-[#18181B] transition-colors inline-flex items-center"
+              class="h-10 sm:h-8 px-3.5 sm:px-3 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[13px] sm:text-[12px] font-medium text-[#52525B] hover:text-[#18181B] hover:border-[#18181B] transition-colors inline-flex items-center"
             >
               {story.status === 'draft' ? 'Preview ↗' : 'View ↗'}
             </a>
 
-            <a
-              href={`/admin/editor/${story.id}`}
-              class="h-8 px-3.5 rounded-full bg-[#18181B] text-[#FDFDFC] text-[12px] font-medium hover:opacity-88 transition-opacity inline-flex items-center"
+            <button
+              type="button"
+              disabled={busyIds.has(story.id)}
+              onclick={() => toggleStatus(story)}
+              class="h-10 sm:h-8 px-3.5 sm:px-3 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[13px] sm:text-[12px] font-medium text-[#18181B] hover:border-[#18181B] transition-colors cursor-pointer disabled:opacity-50"
             >
-              Edit
-            </a>
+              {story.status === 'published' ? 'Unpublish' : 'Publish'}
+            </button>
+
+            <button
+              type="button"
+              disabled={busyIds.has(story.id)}
+              onclick={() => toggleFeatured(story)}
+              class="h-10 sm:h-8 px-3.5 sm:px-3 rounded-full border border-[#E7E5E4] bg-[#FFFFFF] text-[13px] sm:text-[12px] font-medium text-[#18181B] hover:border-[#18181B] transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {story.featured ? 'Unfeature' : 'Feature'}
+            </button>
 
             {#if pendingDeleteId === story.id}
               <button
                 type="button"
                 disabled={busyIds.has(story.id)}
                 onclick={() => confirmDelete(story.id)}
-                class="h-8 px-3 rounded-full bg-[#C5543E] text-[#FDFDFC] text-[12px] font-medium cursor-pointer disabled:opacity-50"
+                class="h-10 sm:h-8 px-3.5 sm:px-3 rounded-full bg-[#C5543E] text-[#FDFDFC] text-[13px] sm:text-[12px] font-medium cursor-pointer disabled:opacity-50"
               >
                 Confirm
               </button>
               <button
                 type="button"
                 onclick={() => (pendingDeleteId = null)}
-                class="h-8 px-2.5 text-[12px] text-[#68686E] hover:text-[#18181B] cursor-pointer"
+                class="h-10 sm:h-8 px-3 sm:px-2.5 text-[13px] sm:text-[12px] text-[#68686E] hover:text-[#18181B] cursor-pointer"
               >
                 Cancel
               </button>
@@ -343,7 +343,7 @@
               <button
                 type="button"
                 onclick={() => (pendingDeleteId = story.id)}
-                class="h-8 px-2.5 text-[12px] text-[#68686E] hover:text-[#C5543E] transition-colors cursor-pointer"
+                class="h-10 sm:h-8 px-3 sm:pl-3 sm:ml-1 sm:border-l sm:border-[#E7E5E4] sm:pr-1 text-[13px] sm:text-[12px] text-[#68686E] hover:text-[#C5543E] transition-colors cursor-pointer"
               >
                 Delete
               </button>
