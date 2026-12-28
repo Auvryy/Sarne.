@@ -23,9 +23,8 @@
   let { initialStory = null, mediaItems = [] }: Props = $props();
 
   const PROJECT_COVERS = [
-    '/images/projects/formue-workbench.png',
-    '/images/projects/formue-workbench-light.png',
-    '/images/projects/formue-landing.png',
+    '/images/projects/formue-studio-dark.png',
+    '/images/projects/formue-studio-light.png',
     '/images/projects/formue-kits.png',
     '/images/projects/auvry-desk.webp',
     '/images/projects/auvry-board.webp',
@@ -45,7 +44,7 @@
   ];
 
   const TOPIC_DEFAULT_COVER: Record<Topic, string> = {
-    Design: '/images/projects/formue-workbench.png',
+    Design: '/images/projects/formue-studio-dark.png',
     Tooling: '/images/projects/xagy.webp',
     Security: '/images/projects/snarx.webp',
     Systems: '/images/projects/surios.webp',
@@ -97,7 +96,7 @@
     initialStory?.bodyMarkdown ||
       'Write your essay here. Paste any screenshot directly into the editor to upload it.\n\n## Subheading\n\nContinue your thoughts...'
   );
-  let coverImage = $state(initialStory?.coverImage || '/images/projects/formue-workbench.png');
+  let coverImage = $state(initialStory?.coverImage || '/images/projects/formue-studio-dark.png');
   let coverAlt = $state(initialStory?.coverAlt || '');
   let featured = $state(initialStory?.featured || false);
   let featuredOrder = $state<number>(initialStory?.featuredOrder || 1);
