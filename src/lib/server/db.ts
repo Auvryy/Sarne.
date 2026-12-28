@@ -147,7 +147,7 @@ const SEEDED_STORY_SLUGS = [
 const PREVIOUS_SEED_BODY_HASHES: Record<string, readonly string[]> = {
   'auvry-portfolio': ['2a29134d9f553309'],
   'bagooph-marketplace': ['7025f85bf05330c6', '035f99225a5c6182'],
-  'formue-design-workbench': ['50b942d3f2da8f56', '0785d40237ab73d5', 'fc8106fdede7b38b'],
+  'formue-design-workbench': ['50b942d3f2da8f56', '0785d40237ab73d5', 'fc8106fdede7b38b', '0635a1e418f86abb'],
   'snarx-mcp-sandbox': ['620cb139b53e0e33', 'e452311883c718e9'],
   'starting-sarne': ['6e5cab12b13f071c'],
   'surios-road-hazards': ['6375007909cdf611'],
@@ -155,12 +155,9 @@ const PREVIOUS_SEED_BODY_HASHES: Record<string, readonly string[]> = {
   'zeezty-drink-shop': ['88bbf3acf249ddbd'],
 };
 
-const LEGACY_DEFAULT_SETTINGS: ReadonlyArray<readonly [string, string]> = [
-  [
-    'authorBio',
-    'I am Andy Sarne (@Auvryy), a developer from the Philippines. I build web apps, mobile platforms, and terminal tools on Arch Linux and Neovim.',
-  ],
-  ['authorRole', 'Developer & Builder'],
+const LEGACY_DEFAULT_SETTING_HASHES: ReadonlyArray<readonly [string, string]> = [
+  ['authorBio', '409762f947d2914f'],
+  ['authorRole', '319d9111642cf8fe'],
 ];
 
 function shortBodyHash(markdown: string): string {
@@ -218,10 +215,10 @@ function syncVerifiedSeedCorrections(db: DatabaseSync): void {
 
   const pendingSettingDeletes: Array<readonly [string, string]> = [];
   const settingLookup = db.prepare('SELECT value FROM site_settings WHERE key = ?');
-  for (const [key, legacyValue] of LEGACY_DEFAULT_SETTINGS) {
+  for (const [key, legacyHash] of LEGACY_DEFAULT_SETTING_HASHES) {
     const existing = settingLookup.get(key) as { value: string } | undefined;
-    if (existing && existing.value === legacyValue) {
-      pendingSettingDeletes.push([key, legacyValue]);
+    if (existing && shortBodyHash(existing.value) === legacyHash) {
+      pendingSettingDeletes.push([key, existing.value]);
     }
   }
 
