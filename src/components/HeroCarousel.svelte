@@ -80,10 +80,9 @@
         />
       {/each}
 
-      <!-- Masked blur + editorial scrim for crisp white typography over busy or text-heavy covers -->
-      <div class="hero-text-blur pointer-events-none absolute inset-0" aria-hidden="true"></div>
+      <!-- Stronger editorial scrim for crisp white typography over busy screenshots -->
       <div
-        class="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#18181B]/95 via-[#18181B]/84 to-[#18181B]/30"
+        class="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#18181B]/95 via-[#18181B]/78 to-[#18181B]/34"
         aria-hidden="true"
       ></div>
       <div
@@ -211,18 +210,6 @@
 {/if}
 
 <style>
-  .hero-text-blur {
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    mask-image: linear-gradient(to right, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.9) 46%, rgba(0, 0, 0, 0) 78%);
-    -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.9) 46%, rgba(0, 0, 0, 0) 78%);
-  }
-  @media (max-width: 639px) {
-    .hero-text-blur {
-      mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.92) 64%, rgba(0, 0, 0, 0) 96%);
-      -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.92) 64%, rgba(0, 0, 0, 0) 96%);
-    }
-  }
   @media (max-height: 480px) and (orientation: landscape) {
     .hero-card {
       min-height: 256px;
