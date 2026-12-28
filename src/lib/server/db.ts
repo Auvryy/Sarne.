@@ -110,7 +110,7 @@ function seedStoriesIfEmpty(db: DatabaseSync): void {
         data.titleItalic ? String(data.titleItalic) : null,
         String(data.topic || 'Notes'),
         publishedDate,
-        String(data.readTime || '2 min read'),
+        String(data.readTime || '1 min read'),
         String(data.excerpt || ''),
         cleanSeedMarkdown(body),
         String(data.coverImage || '/images/projects/auvry-board.webp'),
@@ -120,6 +120,114 @@ function seedStoriesIfEmpty(db: DatabaseSync): void {
         now,
         now
       );
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // Ignore rollback failure
+    }
+    throw err;
+  }
+}
+
+const SEEDED_STORY_SLUGS = [
+  'auvry-portfolio',
+  'bagooph-marketplace',
+  'formue-design-workbench',
+  'snarx-mcp-sandbox',
+  'starting-sarne',
+  'surios-road-hazards',
+  'xagy-terminal-ui',
+  'zeezty-drink-shop',
+] as const;
+
+const SEEDED_BODY_CORRECTIONS: Record<string, ReadonlyArray<readonly [string, string]>> = {
+  'bagooph-marketplace': [
+    [
+      'separate Flutter mobile apps for riders and logistics staff.',
+      'separate Flutter mobile apps for buyers, riders, and logistics staff.',
+    ],
+    [
+      'text="Explore the BagooPH Laravel and Flutter platform repository."',
+      'text="Explore the BagooPH Laravel backend, React web portals, and mobile API repository."',
+    ],
+  ],
+  'snarx-mcp-sandbox': [
+    [
+      'Everything fails closed: if a tool tries something it should not do, it gets blocked right away.',
+      'The Linux sandbox fails closed, and the default enforce mode blocks credential reads and mid-session tool changes while stripping hidden Unicode injections and alerting on runaway error loops.',
+    ],
+  ],
+  'formue-design-workbench': [
+    [
+      'because I got tired of fixing the same layout mistakes over and over when asking coding agents to build a UI. The pages always worked, but the spacing, borders, and colors often felt loud or generic.',
+      'because I got tired of fixing the same layout mistakes—random purple buttons, cramped boxes, and inconsistent borders—when asking coding agents to build a UI.',
+    ],
+    [
+      'and the export step to work with zero sign-up.',
+      'and exporting specs and tokens to keep working with zero sign-up.',
+    ],
+  ],
+};
+
+function estimateReadTime(markdown: string): string {
+  const words = markdown
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/^\s*\[(?:postcard|button\s+[^\]]+)\]\s*$/gim, ' ')
+    .replace(/[#>*_`[\]()!-]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+  const mins = Math.max(1, Math.round(words / 200));
+  return `${mins} min read`;
+}
+
+function syncVerifiedSeedCorrections(db: DatabaseSync): void {
+  const placeholders = SEEDED_STORY_SLUGS.map(() => '?').join(', ');
+  const rows = db
+    .prepare(`SELECT slug, read_time, body_markdown FROM stories WHERE slug IN (${placeholders})`)
+    .all(...SEEDED_STORY_SLUGS) as Array<{
+    slug: string;
+    read_time: string;
+    body_markdown: string;
+  }>;
+
+  const pending: Array<{ slug: string; body: string; readTime: string }> = [];
+
+  for (const row of rows) {
+    let nextBody = row.body_markdown;
+    const corrections = SEEDED_BODY_CORRECTIONS[row.slug] ?? [];
+    for (const [oldText, newText] of corrections) {
+      if (nextBody.includes(oldText)) {
+        nextBody = nextBody.replace(oldText, newText);
+      }
+    }
+
+    const nextReadTime =
+      row.read_time === '2 min read' && estimateReadTime(nextBody) === '1 min read'
+        ? '1 min read'
+        : row.read_time;
+
+    if (nextBody !== row.body_markdown || nextReadTime !== row.read_time) {
+      pending.push({ slug: row.slug, body: nextBody, readTime: nextReadTime });
+    }
+  }
+
+  if (pending.length === 0) return;
+
+  const update = db.prepare(`
+    UPDATE stories
+    SET body_markdown = ?, read_time = ?, updated_at = ?
+    WHERE slug = ?
+  `);
+  const now = new Date().toISOString();
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    for (const item of pending) {
+      update.run(item.body, item.readTime, now, item.slug);
     }
     db.exec('COMMIT');
   } catch (err) {
@@ -263,6 +371,7 @@ export function getDb(): DatabaseSync {
   const db = new DatabaseSync(dbPath);
   initSchema(db);
   seedStoriesIfEmpty(db);
+  syncVerifiedSeedCorrections(db);
 
   dbInstance = db;
   dbPathLoaded = dbPath;
