@@ -1,5 +1,6 @@
 .git
 .gitignore
+assets
 node_modules
 dist
 .astro
