@@ -13,7 +13,8 @@ function escapeXml(value: string): string {
 }
 
 function toRssDate(publishedAt: string): string {
-  const parsed = new Date(`${publishedAt}:00Z`);
+  const hasZone = /(?:Z|[+-]\d{2}:\d{2})$/i.test(publishedAt);
+  const parsed = new Date(hasZone ? publishedAt : `${publishedAt}:00+08:00`);
   if (Number.isNaN(parsed.getTime())) {
     return new Date().toUTCString();
   }

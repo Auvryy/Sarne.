@@ -2,7 +2,7 @@
 title: "snarx: Local AI Sandbox"
 topic: "Security"
 publishedAt: "2026-11-25T18:11"
-readTime: "2 min read"
+readTime: "1 min read"
 excerpt: "A local-first firewall and Linux sandbox that sits between coding agents and MCP servers so untrusted tools stay contained."
 coverImage: "/images/projects/snarx.webp"
 coverAlt: "snarx offline trace and policy inspector showing declarative firewall rules."
@@ -17,6 +17,6 @@ It is a hybrid TypeScript and Rust project with three main pieces:
 - **Linux sandbox** using Bubblewrap (`bwrap`) and Landlock with scrubbed environment variables and no network access by default
 - **Offline browser inspector** that lets you drop in a signed `.snarx` trace file and check what happened right in your browser
 
-Everything fails closed: if a tool tries something it should not do, it gets blocked right away.
+The Linux sandbox fails closed, and the default enforce mode blocks credential reads and mid-session tool changes while stripping hidden Unicode injections and alerting on runaway error loops.
 
 [button label="View on GitHub" url="https://github.com/Auvryy/snarx" eyebrow="Source Code" text="Explore the snarx MCP firewall, Linux sandbox, and offline trace inspector."]
