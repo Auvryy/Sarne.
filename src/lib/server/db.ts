@@ -158,6 +158,7 @@ const PREVIOUS_SEED_BODY_HASHES: Record<string, readonly string[]> = {
 const LEGACY_DEFAULT_SETTING_HASHES: ReadonlyArray<readonly [string, string]> = [
   ['authorBio', '409762f947d2914f'],
   ['authorRole', '319d9111642cf8fe'],
+  ['authorAvatar', '5826af6fea50e891'],
 ];
 
 function shortBodyHash(markdown: string): string {
