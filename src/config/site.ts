@@ -19,7 +19,7 @@ export const SITE = {
   author: {
     name: 'Andy Sarne',
     role: 'Software Developer',
-    avatar: '/images/author-avatar.jpg',
+    avatar: '/images/author-avatar.jpg?v=3',
     bio: 'I am Andy Sarne (@Auvryy), a software developer from the Philippines. I build web apps, mobile apps, and developer tools.',
     location: 'Philippines',
     email: 'https://github.com/Auvryy',
