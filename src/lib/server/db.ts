@@ -134,6 +134,7 @@ function seedStoriesIfEmpty(db: DatabaseSync): void {
 }
 
 const SEEDED_STORY_SLUGS = [
+  'auvry-admin-workspace',
   'auvry-portfolio',
   'bagooph-marketplace',
   'formue-design-workbench',
@@ -143,6 +144,79 @@ const SEEDED_STORY_SLUGS = [
   'xagy-terminal-ui',
   'zeezty-drink-shop',
 ] as const;
+
+const ONE_TIME_SYNCED_STORY_SLUGS = ['auvry-admin-workspace'] as const;
+
+function syncNewSeededStories(db: DatabaseSync): void {
+  const storiesDir = path.resolve(process.cwd(), 'src/content/stories');
+  const checkSynced = db.prepare('SELECT value FROM site_settings WHERE key = ?');
+  const checkExists = db.prepare('SELECT id FROM stories WHERE slug = ?');
+  const insert = db.prepare(`
+    INSERT OR IGNORE INTO stories (
+      id, slug, title, title_italic, topic, status, published_at, read_time,
+      excerpt, body_markdown, cover_image, cover_alt, featured, featured_order,
+      created_at, updated_at
+    ) VALUES (
+      ?, ?, ?, ?, ?, 'published', ?, ?,
+      ?, ?, ?, ?, ?, ?,
+      ?, ?
+    )
+  `);
+  const markSynced = db.prepare(
+    'INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)'
+  );
+
+  for (const slug of ONE_TIME_SYNCED_STORY_SLUGS) {
+    const settingKey = `seed_story_synced:${slug}`;
+    const alreadySynced = checkSynced.get(settingKey) as { value: string } | undefined;
+    if (alreadySynced) continue;
+
+    const mdxPath = path.join(storiesDir, `${slug}.mdx`);
+    if (!fs.existsSync(mdxPath)) continue;
+
+    const now = new Date().toISOString();
+    const raw = fs.readFileSync(mdxPath, 'utf8');
+    const { data, body } = parseSimpleYamlFrontmatter(raw);
+    const rawDate = String(data.publishedAt || now.slice(0, 16)).trim();
+    const fullMatch = rawDate.match(/^(\d{4}-\d{2}-\d{2})[T\s](\d{2}:\d{2})/);
+    const publishedDate = fullMatch
+      ? `${fullMatch[1]}T${fullMatch[2]}`
+      : `${rawDate.slice(0, 10)}T09:00`;
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const existing = checkExists.get(slug) as { id: string } | undefined;
+      if (!existing) {
+        insert.run(
+          slug,
+          slug,
+          String(data.title || slug),
+          data.titleItalic ? String(data.titleItalic) : null,
+          String(data.topic || 'Notes'),
+          publishedDate,
+          String(data.readTime || '1 min read'),
+          String(data.excerpt || ''),
+          cleanSeedMarkdown(body),
+          String(data.coverImage || '/images/projects/auvry-board.webp'),
+          String(data.coverAlt || `Cover image for ${String(data.title || slug)}.`),
+          data.featured ? 1 : 0,
+          typeof data.featuredOrder === 'number' ? data.featuredOrder : null,
+          now,
+          now
+        );
+      }
+      markSynced.run(settingKey, now, now);
+      db.exec('COMMIT');
+    } catch (err) {
+      try {
+        db.exec('ROLLBACK');
+      } catch {
+        // Ignore rollback failure
+      }
+      throw err;
+    }
+  }
+}
 
 const PREVIOUS_SEED_BODY_HASHES: Record<string, readonly string[]> = {
   'auvry-portfolio': ['2a29134d9f553309'],
@@ -400,6 +474,7 @@ export function getDb(): DatabaseSync {
   const db = new DatabaseSync(dbPath);
   initSchema(db);
   seedStoriesIfEmpty(db);
+  syncNewSeededStories(db);
   syncVerifiedSeedCorrections(db);
 
   dbInstance = db;
